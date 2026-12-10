@@ -1,0 +1,13 @@
+# data never goes in the repository (see data/README.md)
+data/bronze/
+data/silver/
+data/gold/
+data/vocab/
+# environments and secrets
+.venv/
+.env
+__pycache__/
+.ipynb_checkpoints/
+spark-warehouse/
+metastore_db/
+derby.log
