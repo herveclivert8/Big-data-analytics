@@ -64,30 +64,28 @@ TOO_GENERAL = ["data", "software", "algorithm", "programming language", "free so
                "smile", "property list", "double-precision floating-point format",
                "single-precision floating-point format"]
 
-# STEP 4. Tools humanitarian adverts ask for that Wikipedia's lists miss.
-EXTRA_SKILLS = ["excel", "power bi", "kobo", "kobotoolbox", "odk", "open data kit",
-                "dhis2", "spss", "stata", "tableau", "arcgis", "qgis", "nvivo",
-                "commcare", "surveycto", "epi info", "cspro", "microsoft access",
-                "activityinfo", "gis", "remote sensing", "spark", "hadoop", "git",
-                "data analysis", "data visualization", "data management",
-                "information management", "monitoring and evaluation", "survey design",
-                "machine learning", "artificial intelligence", "statistics", "mathematics",
-                "computer science", "database", "linux", "statistical inference",
-                "hypothesis testing", "jupyter", "parquet"]
+# Names we checked by hand and rejected (not skills, too obscure, or duplicates); see the file.
+NOT_SKILLS = [line.strip() for line in open("src/not_skills.txt", encoding="utf-8")
+              if line.strip() and not line.startswith("#")]
+
+# STEP 4. Tools the brief names (Excel, Power BI, Kobo, ODK, DHIS2), other humanitarian
+# data tools Wikipedia's lists miss, and skills humanitarian adverts often ask for.
+EXTRA_SKILLS = ["excel", "power bi", "kobo", "odk", "dhis2",
+                "nvivo", "commcare", "surveycto", "activityinfo",
+                "gis", "data analysis", "data visualization", "data management",
+                "information management", "monitoring and evaluation", "machine learning"]
 
 # Similar names: different spellings of one skill -> the name we count it under.
 SAME_SKILL = {"kobotoolbox": "kobo", "kobo toolbox": "kobo", "kobocollect": "kobo",
               "open data kit": "odk", "dhis 2": "dhis2", "microsoft excel": "excel",
-              "ms excel": "excel", "powerbi": "power bi", "rstudio": "r",
-              "apache spark": "spark", "pyspark": "spark", "apache hadoop": "hadoop",
-              "data visualisation": "data visualization", "m&e": "monitoring and evaluation",
-              "project jupyter": "jupyter", "apache parquet": "parquet"}
+              "ms excel": "excel", "powerbi": "power bi", "tableau software": "tableau",
+              "sas system": "sas", "wolfram mathematica": "mathematica", "rstudio": "r",
+              "naive bayes classifier": "naive bayes", "esri": "arcgis",
+              "data visualisation": "data visualization", "m&e": "monitoring and evaluation"}
 
 # Ambiguity: skill names that are also ordinary words, for Stage 3 to match carefully.
-AMBIGUOUS = ["r", "c", "d", "go", "basic", "julia", "ruby", "swift", "rust", "excel",
-             "access", "mean", "median", "mode", "average", "variance", "origin",
-             "orange", "root", "numbers", "visit", "universe", "panorama", "paradox",
-             "leverage", "smoothing", "sampling", "kernel", "boosting", "spark", "git"]
+AMBIGUOUS = ["r", "c", "go", "julia", "ruby", "swift", "rust", "dart", "maple", "excel",
+             "anaconda", "sampling", "boosting", "bootstrapping", "lasso", "correlation"]
 
 
 def get_page(title):
@@ -147,7 +145,7 @@ def should_follow(title):
 
 def is_skill(name):
     """False for names that are too general, too long, years, lists or organisations."""
-    if name in TOO_GENERAL:
+    if name in TOO_GENERAL or name in NOT_SKILLS:
         return False
     if len(name) > 40 or len(name.split()) > 3:            # adverts rarely use 4-word skill names
         return False
