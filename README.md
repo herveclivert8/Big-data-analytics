@@ -18,7 +18,7 @@ export BDA_USER_AGENT="AIMS-BDA-2026-A2-group4/1.0 (contact: your.name@aims.ac.r
 
 | Stage | Command | Output |
 |---|---|---|
-| 2. Scrape skills from Wikipedia | `python src/scrape_skills.py` | `data/vocab/skills.csv` (about 970 skills) |
+| 2. Scrape skills from Wikipedia | `python3 src/scrape_skills.py` | `data/vocab/skills.csv` (about 950 skills) |
 
 ## Files
 

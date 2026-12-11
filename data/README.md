@@ -10,19 +10,16 @@ No data is stored in this repository. Every file below is rebuilt by our code.
 
 ## Vocabulary
 
-`data/vocab/skills.csv` is the skills vocabulary (about 970 rows), built from the bronze Wikipedia pages:
+`data/vocab/skills.csv` is the skills vocabulary (about 950 rows), built from the bronze Wikipedia pages:
 
 | Column | Meaning |
 |---|---|
-| `skill` | the cleaned name to look for in adverts (lower case, no brackets) |
-| `canonical` | the name to report it under (e.g. `kobotoolbox` → `kobo`, `ms excel` → `excel`) |
-| `kind` | programming language, statistical software, machine learning, statistical method, database, gis software, visualisation software, or added by hand |
-| `n_words` | number of words (adverts are matched on words and word pairs) |
-| `ambiguous` | 1 if the name is also an ordinary word or very short (`r`, `go`, `excel`, `mean`): match it with care |
-| `source_page` | the Wikipedia page the skill came from, or `manual` |
-| `wiki_title`, `section` | the linked article and the section of the source page it was found in |
+| `skill` | the cleaned skill name (lower case, no brackets), e.g. `r`, `stata`, `logistic regression` |
+| `source_page` | the Wikipedia page the skill came from, or `added by hand` for humanitarian tools such as Kobo, ODK and DHIS2 |
 
-To rebuild it without downloading anything again: `python src/scrape_skills.py --offline`.
+Watch out in Stage 3: some skill names are also ordinary words (`r`, `go`, `excel`, `mean`), so they may match text that is not about the skill.
+
+Running `python3 src/scrape_skills.py` again reuses the saved pages and downloads nothing new.
 
 ## Sources and licences
 
