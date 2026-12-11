@@ -52,13 +52,10 @@ SKIP_SECTIONS = ["see also", "references", "notes", "further reading", "external
                  "journals", "conferences", "other", "applications", "projects",
                  "competitions"]
 
-# Names that are too general to be a skill, or non-skills we found by checking the output.
-TOO_GENERAL = ["statistics", "mathematics", "computer science", "software", "data",
-               "programming language", "machine learning", "probability", "algorithm",
-               "database", "relational database", "artificial intelligence", "linux",
-               "microsoft windows", "macos", "unix", "free software", "microsoft",
-               "google", "ibm", "oracle", "plus", "andrew s. tanenbaum",
-               "acid", "union", "type system"]
+# Not skills: words in almost every advert, company names, ordinary words, and a person.
+TOO_GENERAL = ["data", "software", "algorithm", "programming language", "free software",
+               "microsoft", "google", "ibm", "oracle",
+               "plus", "acid", "union", "type system", "andrew s. tanenbaum"]
 
 # STEP 4. Tools humanitarian adverts ask for that Wikipedia's lists miss.
 EXTRA_SKILLS = ["excel", "power bi", "kobo", "kobotoolbox", "odk", "open data kit",
@@ -66,7 +63,9 @@ EXTRA_SKILLS = ["excel", "power bi", "kobo", "kobotoolbox", "odk", "open data ki
                 "commcare", "surveycto", "epi info", "cspro", "microsoft access",
                 "activityinfo", "gis", "remote sensing", "spark", "hadoop", "git",
                 "data analysis", "data visualization", "data management",
-                "information management", "monitoring and evaluation", "survey design"]
+                "information management", "monitoring and evaluation", "survey design",
+                "machine learning", "artificial intelligence", "statistics", "mathematics",
+                "computer science", "database", "linux"]
 
 # Similar names: different spellings of one skill -> the name we count it under.
 SAME_SKILL = {"kobotoolbox": "kobo", "kobo toolbox": "kobo", "kobocollect": "kobo",
