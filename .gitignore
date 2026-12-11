@@ -1,0 +1,16 @@
+# virtual environments
+venv/
+.venv/
+env/
+
+# secrets (app name, API keys)
+.env
+*.env
+config/.env
+
+# data: never committed, except the README that says how to get it
+data/*
+!data/README.md
+
+__pycache__/
+*.tmp
