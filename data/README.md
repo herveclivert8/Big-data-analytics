@@ -10,7 +10,7 @@ No data is stored in this repository. Every file below is rebuilt by our code.
 
 ## Vocabulary
 
-`data/vocab/skills.csv` is the skills vocabulary (about 980 rows, from 20 Wikipedia pages), built from the bronze Wikipedia pages:
+`data/vocab/skills.csv` is the skills vocabulary (about 320 rows, from 20 Wikipedia pages), built from the bronze Wikipedia pages. Every scraped name was checked by hand; the rejected ones are listed in `src/not_skills.txt`.
 
 | Column | Meaning |
 |---|---|
