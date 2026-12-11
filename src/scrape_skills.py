@@ -22,70 +22,48 @@ SEED_PAGES = [
     "Outline_of_statistics",
     "List_of_geographic_information_systems_software",
     "List_of_information_graphics_software",
-    "Comparison_of_survey_software",
+    "Comparison_of_relational_database_management_systems",
     "List_of_survey_software",
+    "Comparison_of_survey_software",
     "List_of_statistical_tests",
     "Comparison_of_statistical_packages",
-    "Comparison_of_spreadsheet_software",
-    "Comparison_of_optimization_software",
-    "List_of_programming_languages_for_artificial_intelligence",
-    "Comparison_of_geographic_information_systems_software",
     "List_of_text_mining_software",
-    "Comparison_of_relational_database_management_systems",
-    "Comparison_of_data-serialization_formats",
+    "Comparison_of_geographic_information_systems_software",
+    "List_of_programming_languages_for_artificial_intelligence",
+    "Comparison_of_optimization_software",
     "Notebook_interface",
+    "List_of_relational_database_management_systems",
+    "Comparison_of_spreadsheet_software",
 ]
 
-# Following links: a link on a seed page is visited too if its title starts like this ...
-FOLLOW_STARTS = ("List_of", "Outline_of", "Comparison_of")
-# ... and contains one of these topics ...
-FOLLOW_TOPICS = ["software", "regression", "statistic", "survey", "database", "programming_languages"]
-# ... but none of these (people, publications, or pages we checked that add only noise).
-FOLLOW_NOT = ["people", "statisticians", "companies", "journals", "books", "publications",
-              "datasets", "applications", "distributions", "by_type", "generational",
-              "statistical_packages", "Python", "mathematics", "numerical_libraries",
-              "machine_learning_software", "cluster", "Apache"]
-
-# Sections to skip; "persons", "people" and "researchers" remove people's names.
+# Sections to skip: not skills ("persons" and "people" remove people's names), or theory.
 SKIP_SECTIONS = ["see also", "references", "notes", "further reading", "external links",
-                 "history", "people", "persons", "researchers", "books", "organizations",
-                 "journals", "conferences", "other", "applications", "projects",
-                 "competitions",
-                 # theory sections: textbook terms, not job skills
-                 "statistical inference", "probability distributions", "random variables",
-                 "probability theory", "nature of", "diagnostics", "formal aids", "terminology",
-                 "challenges", "hardware", "meta-learning"]
+                 "history", "people", "persons", "books", "journals", "conferences",
+                 "other", "applications", "projects", "inference", "probability",
+                 "random variables", "hardware"]
 
-# Not skills: words in almost every advert, company names, ordinary words, and a person.
+# Names that are not skills: too general, company names, or a person.
 TOO_GENERAL = ["data", "software", "algorithm", "programming language", "free software",
-               "microsoft", "google", "ibm", "oracle",
-               "plus", "acid", "union", "type system", "andrew s. tanenbaum",
-               "little-endian", "utf-8", "xor", "specification", "nullable type", "ion",
-               "smile", "property list", "double-precision floating-point format",
-               "single-precision floating-point format"]
+               "open source", "open source software", "software license", "software developer",
+               "science", "formal science", "applied science", "academic discipline",
+               "windows", "average", "saas", "paas", "daas", "us census",
+               "microsoft", "google", "ibm", "oracle", "andrew s. tanenbaum"]
 
-# Names we checked by hand and rejected (not skills, too obscure, or duplicates); see the file.
-NOT_SKILLS = [line.strip() for line in open("src/not_skills.txt", encoding="utf-8")
-              if line.strip() and not line.startswith("#")]
-
-# STEP 4. Tools the brief names (Excel, Power BI, Kobo, ODK, DHIS2), other humanitarian
-# data tools Wikipedia's lists miss, and skills humanitarian adverts often ask for.
+# STEP 4. Tools the brief names, and other tools humanitarian adverts often ask for.
 EXTRA_SKILLS = ["excel", "power bi", "kobo", "odk", "dhis2",
                 "nvivo", "commcare", "surveycto", "activityinfo",
                 "gis", "data analysis", "data visualization", "data management",
                 "information management", "monitoring and evaluation", "machine learning"]
 
 # Similar names: different spellings of one skill -> the name we count it under.
-SAME_SKILL = {"kobotoolbox": "kobo", "kobo toolbox": "kobo", "kobocollect": "kobo",
-              "open data kit": "odk", "dhis 2": "dhis2", "microsoft excel": "excel",
-              "ms excel": "excel", "powerbi": "power bi", "tableau software": "tableau",
-              "sas system": "sas", "wolfram mathematica": "mathematica", "rstudio": "r",
-              "naive bayes classifier": "naive bayes", "esri": "arcgis",
-              "data visualisation": "data visualization", "m&e": "monitoring and evaluation"}
+SAME_SKILL = {"kobotoolbox": "kobo", "kobo toolbox": "kobo", "open data kit": "odk",
+              "dhis 2": "dhis2", "microsoft excel": "excel", "ms excel": "excel",
+              "powerbi": "power bi", "rstudio": "r", "data visualisation": "data visualization",
+              "m&e": "monitoring and evaluation"}
 
 # Ambiguity: skill names that are also ordinary words, for Stage 3 to match carefully.
-AMBIGUOUS = ["r", "c", "go", "julia", "ruby", "swift", "rust", "dart", "maple", "excel",
-             "anaconda", "sampling", "boosting", "bootstrapping", "lasso", "correlation"]
+AMBIGUOUS = ["r", "c", "d", "go", "basic", "julia", "ruby", "swift", "rust", "excel",
+             "mean", "median", "mode", "average", "variance", "sampling", "boosting"]
 
 
 def get_page(title):
@@ -104,7 +82,7 @@ def find_links(html):
     """STEP 2. The first link of every bullet point (<li>) and table row (<tr>)."""
     soup = BeautifulSoup(html, "lxml")
     article = soup.select("div.mw-parser-output")[-1]        # the main text of the page
-    for junk in article.select(".navbox, .sidebar, .reflist, .references, .hatnote"):
+    for junk in article.select(".navbox, .sidebar, .reflist"):
         junk.decompose()                                       # remove menus and footnotes
 
     links = []
@@ -120,12 +98,16 @@ def find_links(html):
             continue
         if "redlink" in first_link["href"]:                    # page does not exist
             continue
-        if first_link.find_parent(tag.name) is not tag:        # link belongs to a nested list
-            continue
         title = first_link["href"].split("/wiki/")[-1]         # e.g. R_(programming_language)
-        if ":" not in title:                                   # skip File:, Category:, ...
+        if ":" not in title and "?" not in title:              # skip File:, Category:, broken links
             links.append(title)
     return links
+
+
+def should_follow(title):
+    """True if a link goes to another list of software or of regression methods."""
+    is_list = title.startswith(("List_of", "Outline_of", "Comparison_of"))
+    return is_list and ("software" in title or "regression" in title)
 
 
 def clean(title):
@@ -136,18 +118,11 @@ def clean(title):
     return name.strip().lower()
 
 
-def should_follow(title):
-    """True if a link is to another list of skills that we should also visit."""
-    return (title.startswith(FOLLOW_STARTS)
-            and any(word in title for word in FOLLOW_TOPICS)
-            and not any(word in title for word in FOLLOW_NOT))
-
-
 def is_skill(name):
     """False for names that are too general, too long, years, lists or organisations."""
-    if name in TOO_GENERAL or name in NOT_SKILLS:
+    if name in TOO_GENERAL:
         return False
-    if len(name) > 40 or len(name.split()) > 3:            # adverts rarely use 4-word skill names
+    if len(name) > 40 or len(name.split()) > 3:
         return False
     if name.isdigit():
         return False
@@ -168,7 +143,7 @@ while pages_to_visit:
     links = find_links(get_page(page))
 
     for title in links:
-        # Follow links: a seed page's link to another list of skills is added to the pages to visit.
+        # Follow links: a seed page's link to another list is added to the pages to visit.
         if page in SEED_PAGES and should_follow(title):
             if title not in visited and title not in pages_to_visit:
                 pages_to_visit.append(title)
