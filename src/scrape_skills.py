@@ -22,18 +22,18 @@ SEED_PAGES = [
     "Outline_of_statistics",
     "List_of_geographic_information_systems_software",
     "List_of_information_graphics_software",
-    "List_of_relational_database_management_systems",
     "Comparison_of_survey_software",
     "List_of_survey_software",
     "List_of_statistical_tests",
     "Comparison_of_statistical_packages",
-    "List_of_numerical-analysis_software",
     "Comparison_of_spreadsheet_software",
     "Comparison_of_optimization_software",
     "List_of_programming_languages_for_artificial_intelligence",
     "Comparison_of_geographic_information_systems_software",
     "List_of_text_mining_software",
     "Comparison_of_relational_database_management_systems",
+    "Comparison_of_data-serialization_formats",
+    "Notebook_interface",
 ]
 
 # Following links: a link on a seed page is visited too if its title starts like this ...
@@ -50,12 +50,19 @@ FOLLOW_NOT = ["people", "statisticians", "companies", "journals", "books", "publ
 SKIP_SECTIONS = ["see also", "references", "notes", "further reading", "external links",
                  "history", "people", "persons", "researchers", "books", "organizations",
                  "journals", "conferences", "other", "applications", "projects",
-                 "competitions"]
+                 "competitions",
+                 # theory sections: textbook terms, not job skills
+                 "statistical inference", "probability distributions", "random variables",
+                 "probability theory", "nature of", "diagnostics", "formal aids", "terminology",
+                 "challenges", "hardware", "meta-learning"]
 
 # Not skills: words in almost every advert, company names, ordinary words, and a person.
 TOO_GENERAL = ["data", "software", "algorithm", "programming language", "free software",
                "microsoft", "google", "ibm", "oracle",
-               "plus", "acid", "union", "type system", "andrew s. tanenbaum"]
+               "plus", "acid", "union", "type system", "andrew s. tanenbaum",
+               "little-endian", "utf-8", "xor", "specification", "nullable type", "ion",
+               "smile", "property list", "double-precision floating-point format",
+               "single-precision floating-point format"]
 
 # STEP 4. Tools humanitarian adverts ask for that Wikipedia's lists miss.
 EXTRA_SKILLS = ["excel", "power bi", "kobo", "kobotoolbox", "odk", "open data kit",
@@ -65,14 +72,16 @@ EXTRA_SKILLS = ["excel", "power bi", "kobo", "kobotoolbox", "odk", "open data ki
                 "data analysis", "data visualization", "data management",
                 "information management", "monitoring and evaluation", "survey design",
                 "machine learning", "artificial intelligence", "statistics", "mathematics",
-                "computer science", "database", "linux"]
+                "computer science", "database", "linux", "statistical inference",
+                "hypothesis testing", "jupyter", "parquet"]
 
 # Similar names: different spellings of one skill -> the name we count it under.
 SAME_SKILL = {"kobotoolbox": "kobo", "kobo toolbox": "kobo", "kobocollect": "kobo",
               "open data kit": "odk", "dhis 2": "dhis2", "microsoft excel": "excel",
               "ms excel": "excel", "powerbi": "power bi", "rstudio": "r",
               "apache spark": "spark", "pyspark": "spark", "apache hadoop": "hadoop",
-              "data visualisation": "data visualization", "m&e": "monitoring and evaluation"}
+              "data visualisation": "data visualization", "m&e": "monitoring and evaluation",
+              "project jupyter": "jupyter", "apache parquet": "parquet"}
 
 # Ambiguity: skill names that are also ordinary words, for Stage 3 to match carefully.
 AMBIGUOUS = ["r", "c", "d", "go", "basic", "julia", "ruby", "swift", "rust", "excel",
@@ -140,7 +149,7 @@ def is_skill(name):
     """False for names that are too general, too long, years, lists or organisations."""
     if name in TOO_GENERAL:
         return False
-    if len(name) > 40 or len(name.split()) > 4:
+    if len(name) > 40 or len(name.split()) > 3:            # adverts rarely use 4-word skill names
         return False
     if name.isdigit():
         return False
