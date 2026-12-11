@@ -1,8 +1,8 @@
-# data never goes in the repository (see data/README.md)
-data/bronze/
-data/silver/
-data/gold/
-data/vocab/
+# data never goes in the repository (see data/README.md), wherever the code was run from
+**/data/bronze/
+**/data/silver/
+**/data/gold/
+**/data/vocab/
 # environments and secrets
 .venv/
 .env
