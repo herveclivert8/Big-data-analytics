@@ -23,7 +23,28 @@ SEED_PAGES = [
     "List_of_geographic_information_systems_software",
     "List_of_information_graphics_software",
     "List_of_relational_database_management_systems",
+    "Comparison_of_survey_software",
+    "List_of_survey_software",
+    "List_of_statistical_tests",
+    "Comparison_of_statistical_packages",
+    "List_of_numerical-analysis_software",
+    "Comparison_of_spreadsheet_software",
+    "Comparison_of_optimization_software",
+    "List_of_programming_languages_for_artificial_intelligence",
+    "Comparison_of_geographic_information_systems_software",
+    "List_of_text_mining_software",
+    "Comparison_of_relational_database_management_systems",
 ]
+
+# Following links: a link on a seed page is visited too if its title starts like this ...
+FOLLOW_STARTS = ("List_of", "Outline_of", "Comparison_of")
+# ... and contains one of these topics ...
+FOLLOW_TOPICS = ["software", "regression", "statistic", "survey", "database", "programming_languages"]
+# ... but none of these (people, publications, or pages we checked that add only noise).
+FOLLOW_NOT = ["people", "statisticians", "companies", "journals", "books", "publications",
+              "datasets", "applications", "distributions", "by_type", "generational",
+              "statistical_packages", "Python", "mathematics", "numerical_libraries",
+              "machine_learning_software", "cluster", "Apache"]
 
 # Sections to skip; "persons", "people" and "researchers" remove people's names.
 SKIP_SECTIONS = ["see also", "references", "notes", "further reading", "external links",
@@ -36,7 +57,8 @@ TOO_GENERAL = ["statistics", "mathematics", "computer science", "software", "dat
                "programming language", "machine learning", "probability", "algorithm",
                "database", "relational database", "artificial intelligence", "linux",
                "microsoft windows", "macos", "unix", "free software", "microsoft",
-               "google", "ibm", "oracle", "plus", "andrew s. tanenbaum"]
+               "google", "ibm", "oracle", "plus", "andrew s. tanenbaum",
+               "acid", "union", "type system"]
 
 # STEP 4. Tools humanitarian adverts ask for that Wikipedia's lists miss.
 EXTRA_SKILLS = ["excel", "power bi", "kobo", "kobotoolbox", "odk", "open data kit",
@@ -108,6 +130,13 @@ def clean(title):
     return name.strip().lower()
 
 
+def should_follow(title):
+    """True if a link is to another list of skills that we should also visit."""
+    return (title.startswith(FOLLOW_STARTS)
+            and any(word in title for word in FOLLOW_TOPICS)
+            and not any(word in title for word in FOLLOW_NOT))
+
+
 def is_skill(name):
     """False for names that are too general, too long, years, lists or organisations."""
     if name in TOO_GENERAL:
@@ -133,11 +162,10 @@ while pages_to_visit:
     links = find_links(get_page(page))
 
     for title in links:
-        # Follow links from a seed page to other lists of software or regression (one level).
-        if (page in SEED_PAGES and title.startswith(("List_of", "Outline_of", "Comparison_of"))
-                and ("software" in title or "regression" in title)
-                and title not in visited and title not in pages_to_visit):
-            pages_to_visit.append(title)
+        # Follow links: a seed page's link to another list of skills is added to the pages to visit.
+        if page in SEED_PAGES and should_follow(title):
+            if title not in visited and title not in pages_to_visit:
+                pages_to_visit.append(title)
             continue
         name = clean(title)
         if is_skill(name) and name not in skills:
