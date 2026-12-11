@@ -45,6 +45,19 @@ EXTRA_SKILLS = ["excel", "power bi", "kobo", "kobotoolbox", "odk", "open data ki
                 "data analysis", "data visualization", "data management",
                 "information management", "monitoring and evaluation", "survey design"]
 
+# Different spellings of the same skill -> the one name we report it under.
+SAME_SKILL = {"kobotoolbox": "kobo", "kobo toolbox": "kobo", "kobocollect": "kobo",
+              "open data kit": "odk", "dhis 2": "dhis2", "microsoft excel": "excel",
+              "ms excel": "excel", "powerbi": "power bi", "rstudio": "r",
+              "apache spark": "spark", "pyspark": "spark", "apache hadoop": "hadoop",
+              "data visualisation": "data visualization", "m&e": "monitoring and evaluation"}
+
+# Skill names that are also ordinary English words: Stage 3 must match them carefully.
+AMBIGUOUS = ["r", "c", "d", "go", "basic", "julia", "ruby", "swift", "rust", "excel",
+             "access", "mean", "median", "mode", "average", "variance", "origin",
+             "orange", "root", "numbers", "visit", "universe", "panorama", "paradox",
+             "leverage", "smoothing", "sampling", "kernel", "boosting", "spark", "git"]
+
 
 def get_page(title):
     """Download a Wikipedia page, or read it from data/bronze if we saved it before."""
@@ -136,12 +149,15 @@ while pages_to_visit:
 
     print(page, "->", len(skills), "skills so far")
 
-for name in EXTRA_SKILLS:
+for name in EXTRA_SKILLS + list(SAME_SKILL):
     if name not in skills:
         skills[name] = "added by hand"
 
 # STEP 5. Save the list, with the page each skill came from.
 table = pd.DataFrame({"skill": list(skills.keys()), "source_page": list(skills.values())})
+table["report_as"] = [SAME_SKILL.get(s, s) for s in table["skill"]]   # kobotoolbox -> kobo
+table["ambiguous"] = [s in AMBIGUOUS for s in table["skill"]]        # True for r, go, excel...
+table = table[["skill", "report_as", "ambiguous", "source_page"]]
 Path("data/vocab").mkdir(parents=True, exist_ok=True)
 table.to_csv("data/vocab/skills.csv", index=False)
 print("Saved", len(table), "skills from", len(visited), "pages to data/vocab/skills.csv")
