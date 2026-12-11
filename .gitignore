@@ -1,13 +1,23 @@
 # data never goes in the repository (see data/README.md), wherever the code was run from
+data/*
+!data/README.md
 **/data/bronze/
 **/data/silver/
 **/data/gold/
 **/data/vocab/
-# environments and secrets
+
+# environments and secrets (app name, API keys)
+venv/
 .venv/
+env/
 .env
+*.env
+config/.env
+
+# Python, Jupyter and Spark leftovers
 __pycache__/
 .ipynb_checkpoints/
 spark-warehouse/
 metastore_db/
 derby.log
+*.tmp
