@@ -21,7 +21,7 @@ Usage (from the repository folder)
 
 Inputs
     <data>/silver/jobs                      Parquet written by src/silver_jobs.py
-    <data>/silver/skills_vocabulary.csv     written by src/scrape_skills.py
+    <data>/vocab/skills.csv                 written by src/scrape_skills.py (Stage 2)
 Outputs
     <data>/gold/...                         one Parquet folder per table (listed in main)
     docs/evidence/ (or <data>/evidence/ for test data)   timings, sizes, query plans
@@ -51,8 +51,9 @@ from pyspark.sql import functions as F  # noqa: E402
 BANDS, ROWS = 10, 4
 JACCARD_MIN = 0.80            # >= 80% of the same words/word pairs = same advert
 
-# Vocabulary entries that are also everyday English words. Extend this after you look
-# at the most frequent matched skills (see the sanity check in main()).
+# Names that are also everyday English words, matched with care (see load_vocabulary),
+# on top of those flagged `ambiguous` in the Stage 2 vocabulary. Extend this after you
+# look at the most frequent matched skills (see the sanity check in main()).
 AMBIGUOUS = {"go", "basic", "processing", "scratch", "swift", "rust", "julia", "ada",
              "logo", "self", "pure", "max", "io", "mercury"}
 
@@ -152,9 +153,16 @@ def add_terms(df):
     return df.withColumn("terms", F.concat("tokens", "bigrams"))
 
 
+# A word written with a capital letter in the middle of a sentence ("skills in Excel"),
+# not after a full stop ("Excel in your work..."). Used for ambiguous skill names.
+MID_SENTENCE_CAPITAL = r"(?<=[a-z0-9,;:)]\s)([A-Z][A-Za-z0-9+#]*)"
+
+
 def prepare_text(jobs):
     jobs = jobs.withColumn("plain_text", strip_markup(F.coalesce("body", F.lit(""))))
     jobs = tokenise(jobs, "plain_text")
+    jobs = jobs.withColumn("capitalised", F.array_distinct(F.transform(
+        F.regexp_extract_all("plain_text", F.lit(MID_SENTENCE_CAPITAL), 1), F.lower)))
     return add_terms(jobs).drop("body")
 
 
@@ -208,26 +216,44 @@ def drop_reposts(jobs):
 
 # =============================================================== 3. skills match
 def load_vocabulary(spark, vocab_csv):
+    """The Stage 2 vocabulary (data/vocab/skills.csv: skill, report_as, ambiguous,
+    source_page) -> one row per term to look for:
+        term     the skill name, tokenised exactly like the adverts
+        skill    the name we count it under (report_as: kobotoolbox -> kobo)
+        careful  True for names that are also ordinary words (excel, go, mean...):
+                 they only count when written with a capital in mid-sentence
+    """
     v = spark.read.option("header", True).csv(str(vocab_csv)).dropna(subset=["skill"])
-    if "ambiguous" in v.columns:              # e.g. 'hope' from 'Hope (programming language)'
-        v = v.filter(F.lower(F.col("ambiguous")) != "true")
+    if "report_as" not in v.columns:
+        v = v.withColumn("report_as", F.col("skill"))
+    if "ambiguous" not in v.columns:
+        v = v.withColumn("ambiguous", F.lit("false"))
     if "skill_group" not in v.columns:
         v = v.withColumn("skill_group", F.lit(None).cast("string"))
-    # the vocabulary is lower case, but tokenise() only protects a capital R (-> 'rlang')
+    # the vocabulary is lower case, but tokenise() only protects a capital R (-> 'rlang'),
+    # which is already a careful match: the lower-case letter r is never counted
     v = v.withColumn("_name", F.when(F.trim("skill") == "r", F.lit("R")).otherwise(F.col("skill")))
     v = tokenise(v, "_name")
     v = (v.filter(F.size("tokens").between(1, 2))            # words and word pairs only
           .withColumn("term", F.array_join("tokens", " "))
-          .filter(~F.col("term").isin(*AMBIGUOUS))
+          .withColumn("careful", (F.size("tokens") == 1) & (F.col("term") != "rlang") &
+                      ((F.lower("ambiguous") == "true") | F.col("term").isin(*AMBIGUOUS)))
           .dropDuplicates(["term"])
-          .select("term", "skill", "skill_group"))
+          .select("term", F.coalesce("report_as", "skill").alias("skill"), "skill_group",
+                  "careful"))
     return v
 
 
 def match_skills(jobs, vocab):
-    """Join (advert, term) with the vocabulary -> (advert, skill)."""
-    exploded = jobs.select("job_id", F.explode(F.array_distinct("terms")).alias("term"))
-    return (exploded.join(F.broadcast(vocab), "term")
+    """Join (advert, term) with the vocabulary -> (advert, skill).
+    Ordinary names are matched on all words and word pairs; careful names only on the
+    words written with a capital letter in mid-sentence."""
+    vocab = F.broadcast(vocab)
+    plain = (jobs.select("job_id", F.explode(F.array_distinct("terms")).alias("term"))
+             .join(vocab.filter(~F.col("careful")), "term"))
+    careful = (jobs.select("job_id", F.explode("capitalised").alias("term"))
+               .join(vocab.filter(F.col("careful")), "term"))
+    return (plain.unionByName(careful)
             .select("job_id", "skill", "skill_group").distinct())
 
 
@@ -335,7 +361,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="data", help="data folder (default: data)")
     ap.add_argument("--vocab", help="skills vocabulary CSV "
-                    "(default: <data>/silver/skills_vocabulary.csv)")
+                    "(default: <data>/vocab/skills.csv)")
     ap.add_argument("--sample", type=int, help="only use this many adverts (for testing)")
     ap.add_argument("--memory", default="4g")
     ap.add_argument("--partitions", type=int, default=16, help="spark.sql.shuffle.partitions")
@@ -345,7 +371,7 @@ def main():
 
     data = ROOT / args.data
     silver = data / "silver" / "jobs"
-    vocab_csv = Path(args.vocab) if args.vocab else data / "silver" / "skills_vocabulary.csv"
+    vocab_csv = Path(args.vocab) if args.vocab else data / "vocab" / "skills.csv"
     gold = data / "gold"
     for need, step in ((silver, "src/silver_jobs.py"), (vocab_csv, "src/scrape_skills.py")):
         if not need.exists():
