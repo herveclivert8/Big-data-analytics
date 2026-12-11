@@ -1,16 +1,23 @@
-# virtual environments
+# data never goes in the repository (see data/README.md), wherever the code was run from
+data/*
+!data/README.md
+**/data/bronze/
+**/data/silver/
+**/data/gold/
+**/data/vocab/
+
+# environments and secrets (app name, API keys)
 venv/
 .venv/
 env/
-
-# secrets (app name, API keys)
 .env
 *.env
 config/.env
 
-# data: never committed, except the README that says how to get it
-data/*
-!data/README.md
-
+# Python, Jupyter and Spark leftovers
 __pycache__/
+.ipynb_checkpoints/
+spark-warehouse/
+metastore_db/
+derby.log
 *.tmp
