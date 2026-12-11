@@ -3,6 +3,7 @@
 Run from the repository folder:   python3 src/scrape_skills.py
 Result:                           data/vocab/skills.csv (skill, report_as, ambiguous, source_page)
 """
+import os
 import re                          # finds patterns in text
 import sys
 from pathlib import Path
@@ -11,6 +12,7 @@ from urllib.parse import unquote   # turns codes in web addresses into character
 import pandas as pd
 from bs4 import BeautifulSoup
 
+os.chdir(Path(__file__).parent.parent)   # work from the repository folder, wherever we run from
 sys.path.insert(0, "src")          # so Python finds polite.py in the src folder
 from polite import fetch, find_raw, load_raw, save_raw
 
