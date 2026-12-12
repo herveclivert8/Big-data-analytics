@@ -1,0 +1,380 @@
+== Physical Plan ==
+AdaptiveSparkPlan (67)
++- InMemoryTableScan (1) (columnarIn=false, columnarOut=true)
+      +- InMemoryRelation (2)
+            +- AdaptiveSparkPlan (66)
+               +- == Final Plan ==
+                  ResultQueryStage (40)
+                  +- * Project (39)
+                     +- * BroadcastHashJoin Inner BuildRight (38)
+                        :- * Project (31)
+                        :  +- * BroadcastHashJoin Inner BuildLeft (30)
+                        :     :- BroadcastQueryStage (25), Statistics(sizeInBytes=64.1 MiB, rowCount=8.05E+3)
+                        :     :  +- BroadcastExchange (24)
+                        :     :     +- * HashAggregate (23)
+                        :     :        +- AQEShuffleRead (22), coalesced
+                        :     :           +- ShuffleQueryStage (21), Statistics(sizeInBytes=320.8 KiB, rowCount=1.37E+4)
+                        :     :              +- Exchange (20)
+                        :     :                 +- * HashAggregate (19)
+                        :     :                    +- * Filter (18)
+                        :     :                       +- * Generate (17)
+                        :     :                          +- * Project (16)
+                        :     :                             +- * Generate (15)
+                        :     :                                +- * Filter (14)
+                        :     :                                   +- ObjectHashAggregate (13)
+                        :     :                                      +- AQEShuffleRead (12), coalesced
+                        :     :                                         +- ShuffleQueryStage (11), Statistics(sizeInBytes=4.7 MiB, rowCount=4.37E+4)
+                        :     :                                            +- Exchange (10)
+                        :     :                                               +- ObjectHashAggregate (9)
+                        :     :                                                  +- * Project (8)
+                        :     :                                                     +- * Generate (7)
+                        :     :                                                        +- * Project (6)
+                        :     :                                                           +- * Filter (5)
+                        :     :                                                              +- * ColumnarToRow (4)
+                        :     :                                                                 +- Scan parquet  (3)
+                        :     +- * Project (29)
+                        :        +- * Filter (28)
+                        :           +- * ColumnarToRow (27)
+                        :              +- Scan parquet  (26)
+                        +- BroadcastQueryStage (37), Statistics(sizeInBytes=128.2 MiB, rowCount=4.56E+3)
+                           +- BroadcastExchange (36)
+                              +- * Project (35)
+                                 +- * Filter (34)
+                                    +- * ColumnarToRow (33)
+                                       +- Scan parquet  (32)
+               +- == Initial Plan ==
+                  Project (65)
+                  +- BroadcastHashJoin Inner BuildRight (64)
+                     :- Project (60)
+                     :  +- BroadcastHashJoin Inner BuildLeft (59)
+                     :     :- BroadcastExchange (56)
+                     :     :  +- HashAggregate (55)
+                     :     :     +- Exchange (54)
+                     :     :        +- HashAggregate (53)
+                     :     :           +- Filter (52)
+                     :     :              +- Generate (51)
+                     :     :                 +- Project (50)
+                     :     :                    +- Generate (49)
+                     :     :                       +- Filter (48)
+                     :     :                          +- ObjectHashAggregate (47)
+                     :     :                             +- Exchange (46)
+                     :     :                                +- ObjectHashAggregate (45)
+                     :     :                                   +- Project (44)
+                     :     :                                      +- Generate (43)
+                     :     :                                         +- Project (42)
+                     :     :                                            +- Filter (41)
+                     :     :                                               +- Scan parquet  (3)
+                     :     +- Project (58)
+                     :        +- Filter (57)
+                     :           +- Scan parquet  (26)
+                     +- BroadcastExchange (63)
+                        +- Project (62)
+                           +- Filter (61)
+                              +- Scan parquet  (32)
+
+
+(1) InMemoryTableScan
+Output [3]: [kept_id#329L, dup_id#330L, jaccard#328]
+Arguments: [kept_id#329L, dup_id#330L, jaccard#328]
+
+(2) InMemoryRelation
+Arguments: [kept_id#329L, dup_id#330L, jaccard#328], StorageLevel(disk, memory, deserialized, 1 replicas)
+
+(3) Scan parquet 
+Output [2]: [job_id#135L, terms#159]
+Batched: true
+Location: InMemoryFileIndex [file:/home/herve/Documents/BDA/Humanitarian/data/gold/jobs_terms]
+ReadSchema: struct<job_id:bigint,terms:array<string>>
+
+(4) ColumnarToRow [codegen id : 1]
+Input [2]: [job_id#135L, terms#159]
+
+(5) Filter [codegen id : 1]
+Input [2]: [job_id#135L, terms#159]
+Condition : (size(terms#159, false) > 0)
+
+(6) Project [codegen id : 1]
+Output [2]: [job_id#135L, transform(UDF(UDF(terms#159)), lambdafunction(UDF(lambda x_4#232)[0], lambda x_4#232, false)) AS h#231]
+Input [2]: [job_id#135L, terms#159]
+
+(7) Generate [codegen id : 1]
+Input [2]: [job_id#135L, h#231]
+Arguments: explode(array(struct(band, 0, key, concat_ws(_, cast(slice(h#231, 1, 4) as array<string>))), struct(band, 1, key, concat_ws(_, cast(slice(h#231, 5, 4) as array<string>))), struct(band, 2, key, concat_ws(_, cast(slice(h#231, 9, 4) as array<string>))), struct(band, 3, key, concat_ws(_, cast(slice(h#231, 13, 4) as array<string>))), struct(band, 4, key, concat_ws(_, cast(slice(h#231, 17, 4) as array<string>))), struct(band, 5, key, concat_ws(_, cast(slice(h#231, 21, 4) as array<string>))), struct(band, 6, key, concat_ws(_, cast(slice(h#231, 25, 4) as array<string>))), struct(band, 7, key, concat_ws(_, cast(slice(h#231, 29, 4) as array<string>))), struct(band, 8, key, concat_ws(_, cast(slice(h#231, 33, 4) as array<string>))), struct(band, 9, key, concat_ws(_, cast(slice(h#231, 37, 4) as array<string>))))), [job_id#135L], false, [bk#255]
+
+(8) Project [codegen id : 1]
+Output [3]: [job_id#135L, bk#255.band AS _groupingexpression#331, bk#255.key AS _groupingexpression#332]
+Input [2]: [job_id#135L, bk#255]
+
+(9) ObjectHashAggregate
+Input [3]: [job_id#135L, _groupingexpression#331, _groupingexpression#332]
+Keys [2]: [_groupingexpression#331, _groupingexpression#332]
+Functions [1]: [partial_collect_list(job_id#135L, 0, 0, true)]
+Aggregate Attributes [1]: [buf#333]
+Results [3]: [_groupingexpression#331, _groupingexpression#332, buf#334]
+
+(10) Exchange
+Input [3]: [_groupingexpression#331, _groupingexpression#332, buf#334]
+Arguments: hashpartitioning(_groupingexpression#331, _groupingexpression#332, 16), ENSURE_REQUIREMENTS, [plan_id=401]
+
+(11) ShuffleQueryStage
+Output [3]: [_groupingexpression#331, _groupingexpression#332, buf#334]
+Arguments: 0
+
+(12) AQEShuffleRead
+Input [3]: [_groupingexpression#331, _groupingexpression#332, buf#334]
+Arguments: coalesced
+
+(13) ObjectHashAggregate
+Input [3]: [_groupingexpression#331, _groupingexpression#332, buf#334]
+Keys [2]: [_groupingexpression#331, _groupingexpression#332]
+Functions [1]: [collect_list(job_id#135L, 0, 0, true)]
+Aggregate Attributes [1]: [collect_list(job_id#135L)#263]
+Results [1]: [collect_list(job_id#135L)#263 AS ids#256]
+
+(14) Filter [codegen id : 3]
+Input [1]: [ids#256]
+Condition : ((size(ids#256, false) > 1) AND (size(ids#256, false) > 0))
+
+(15) Generate [codegen id : 3]
+Input [1]: [ids#256]
+Arguments: explode(ids#256), [ids#256], false, [a#265L]
+
+(16) Project [codegen id : 3]
+Output [2]: [a#265L, ids#256]
+Input [2]: [ids#256, a#265L]
+
+(17) Generate [codegen id : 3]
+Input [2]: [a#265L, ids#256]
+Arguments: explode(ids#256), [a#265L], false, [b#267L]
+
+(18) Filter [codegen id : 3]
+Input [2]: [a#265L, b#267L]
+Condition : (a#265L < b#267L)
+
+(19) HashAggregate [codegen id : 3]
+Input [2]: [a#265L, b#267L]
+Keys [2]: [a#265L, b#267L]
+Functions: []
+Aggregate Attributes: []
+Results [2]: [a#265L, b#267L]
+
+(20) Exchange
+Input [2]: [a#265L, b#267L]
+Arguments: hashpartitioning(a#265L, b#267L, 16), ENSURE_REQUIREMENTS, [plan_id=595]
+
+(21) ShuffleQueryStage
+Output [2]: [a#265L, b#267L]
+Arguments: 2
+
+(22) AQEShuffleRead
+Input [2]: [a#265L, b#267L]
+Arguments: coalesced
+
+(23) HashAggregate [codegen id : 4]
+Input [2]: [a#265L, b#267L]
+Keys [2]: [a#265L, b#267L]
+Functions: []
+Aggregate Attributes: []
+Results [2]: [a#265L, b#267L]
+
+(24) BroadcastExchange
+Input [2]: [a#265L, b#267L]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=657]
+
+(25) BroadcastQueryStage
+Output [2]: [a#265L, b#267L]
+Arguments: 3
+
+(26) Scan parquet 
+Output [2]: [job_id#273L, terms#297]
+Batched: true
+Location: InMemoryFileIndex [file:/home/herve/Documents/BDA/Humanitarian/data/gold/jobs_terms]
+PushedFilters: [IsNotNull(job_id)]
+ReadSchema: struct<job_id:bigint,terms:array<string>>
+
+(27) ColumnarToRow
+Input [2]: [job_id#273L, terms#297]
+
+(28) Filter
+Input [2]: [job_id#273L, terms#297]
+Condition : ((size(terms#297, false) > 0) AND isnotnull(job_id#273L))
+
+(29) Project
+Output [2]: [job_id#273L AS a#269L, array_distinct(terms#297) AS ta#270]
+Input [2]: [job_id#273L, terms#297]
+
+(30) BroadcastHashJoin [codegen id : 5]
+Left keys [1]: [a#265L]
+Right keys [1]: [a#269L]
+Join type: Inner
+Join condition: None
+
+(31) Project [codegen id : 5]
+Output [3]: [a#265L, b#267L, ta#270]
+Input [4]: [a#265L, b#267L, a#269L, ta#270]
+
+(32) Scan parquet 
+Output [2]: [job_id#300L, terms#324]
+Batched: true
+Location: InMemoryFileIndex [file:/home/herve/Documents/BDA/Humanitarian/data/gold/jobs_terms]
+PushedFilters: [IsNotNull(job_id)]
+ReadSchema: struct<job_id:bigint,terms:array<string>>
+
+(33) ColumnarToRow [codegen id : 2]
+Input [2]: [job_id#300L, terms#324]
+
+(34) Filter [codegen id : 2]
+Input [2]: [job_id#300L, terms#324]
+Condition : ((size(terms#324, false) > 0) AND isnotnull(job_id#300L))
+
+(35) Project [codegen id : 2]
+Output [2]: [job_id#300L AS b#271L, array_distinct(terms#324) AS tb#272]
+Input [2]: [job_id#300L, terms#324]
+
+(36) BroadcastExchange
+Input [2]: [b#271L, tb#272]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, true]),false), [plan_id=445]
+
+(37) BroadcastQueryStage
+Output [2]: [b#271L, tb#272]
+Arguments: 1
+
+(38) BroadcastHashJoin [codegen id : 5]
+Left keys [1]: [b#267L]
+Right keys [1]: [b#271L]
+Join type: Inner
+Join condition: ((cast(size(array_intersect(ta#270, tb#272), false) as double) / cast(size(array_union(ta#270, tb#272), false) as double)) >= 0.8)
+
+(39) Project [codegen id : 5]
+Output [3]: [a#265L AS kept_id#329L, b#267L AS dup_id#330L, (cast(size(array_intersect(ta#270, tb#272), false) as double) / cast(size(array_union(ta#270, tb#272), false) as double)) AS jaccard#328]
+Input [5]: [a#265L, b#267L, ta#270, b#271L, tb#272]
+
+(40) ResultQueryStage
+Output [3]: [kept_id#329L, dup_id#330L, jaccard#328]
+Arguments: 4
+
+(41) Filter
+Input [2]: [job_id#135L, terms#159]
+Condition : (size(terms#159, false) > 0)
+
+(42) Project
+Output [2]: [job_id#135L, transform(UDF(UDF(terms#159)), lambdafunction(UDF(lambda x_4#232)[0], lambda x_4#232, false)) AS h#231]
+Input [2]: [job_id#135L, terms#159]
+
+(43) Generate
+Input [2]: [job_id#135L, h#231]
+Arguments: explode(array(struct(band, 0, key, concat_ws(_, cast(slice(h#231, 1, 4) as array<string>))), struct(band, 1, key, concat_ws(_, cast(slice(h#231, 5, 4) as array<string>))), struct(band, 2, key, concat_ws(_, cast(slice(h#231, 9, 4) as array<string>))), struct(band, 3, key, concat_ws(_, cast(slice(h#231, 13, 4) as array<string>))), struct(band, 4, key, concat_ws(_, cast(slice(h#231, 17, 4) as array<string>))), struct(band, 5, key, concat_ws(_, cast(slice(h#231, 21, 4) as array<string>))), struct(band, 6, key, concat_ws(_, cast(slice(h#231, 25, 4) as array<string>))), struct(band, 7, key, concat_ws(_, cast(slice(h#231, 29, 4) as array<string>))), struct(band, 8, key, concat_ws(_, cast(slice(h#231, 33, 4) as array<string>))), struct(band, 9, key, concat_ws(_, cast(slice(h#231, 37, 4) as array<string>))))), [job_id#135L], false, [bk#255]
+
+(44) Project
+Output [3]: [job_id#135L, bk#255.band AS _groupingexpression#331, bk#255.key AS _groupingexpression#332]
+Input [2]: [job_id#135L, bk#255]
+
+(45) ObjectHashAggregate
+Input [3]: [job_id#135L, _groupingexpression#331, _groupingexpression#332]
+Keys [2]: [_groupingexpression#331, _groupingexpression#332]
+Functions [1]: [partial_collect_list(job_id#135L, 0, 0, true)]
+Aggregate Attributes [1]: [buf#333]
+Results [3]: [_groupingexpression#331, _groupingexpression#332, buf#334]
+
+(46) Exchange
+Input [3]: [_groupingexpression#331, _groupingexpression#332, buf#334]
+Arguments: hashpartitioning(_groupingexpression#331, _groupingexpression#332, 16), ENSURE_REQUIREMENTS, [plan_id=283]
+
+(47) ObjectHashAggregate
+Input [3]: [_groupingexpression#331, _groupingexpression#332, buf#334]
+Keys [2]: [_groupingexpression#331, _groupingexpression#332]
+Functions [1]: [collect_list(job_id#135L, 0, 0, true)]
+Aggregate Attributes [1]: [collect_list(job_id#135L)#263]
+Results [1]: [collect_list(job_id#135L)#263 AS ids#256]
+
+(48) Filter
+Input [1]: [ids#256]
+Condition : ((size(ids#256, false) > 1) AND (size(ids#256, false) > 0))
+
+(49) Generate
+Input [1]: [ids#256]
+Arguments: explode(ids#256), [ids#256], false, [a#265L]
+
+(50) Project
+Output [2]: [a#265L, ids#256]
+Input [2]: [ids#256, a#265L]
+
+(51) Generate
+Input [2]: [a#265L, ids#256]
+Arguments: explode(ids#256), [a#265L], false, [b#267L]
+
+(52) Filter
+Input [2]: [a#265L, b#267L]
+Condition : (a#265L < b#267L)
+
+(53) HashAggregate
+Input [2]: [a#265L, b#267L]
+Keys [2]: [a#265L, b#267L]
+Functions: []
+Aggregate Attributes: []
+Results [2]: [a#265L, b#267L]
+
+(54) Exchange
+Input [2]: [a#265L, b#267L]
+Arguments: hashpartitioning(a#265L, b#267L, 16), ENSURE_REQUIREMENTS, [plan_id=292]
+
+(55) HashAggregate
+Input [2]: [a#265L, b#267L]
+Keys [2]: [a#265L, b#267L]
+Functions: []
+Aggregate Attributes: []
+Results [2]: [a#265L, b#267L]
+
+(56) BroadcastExchange
+Input [2]: [a#265L, b#267L]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=295]
+
+(57) Filter
+Input [2]: [job_id#273L, terms#297]
+Condition : ((size(terms#297, false) > 0) AND isnotnull(job_id#273L))
+
+(58) Project
+Output [2]: [job_id#273L AS a#269L, array_distinct(terms#297) AS ta#270]
+Input [2]: [job_id#273L, terms#297]
+
+(59) BroadcastHashJoin
+Left keys [1]: [a#265L]
+Right keys [1]: [a#269L]
+Join type: Inner
+Join condition: None
+
+(60) Project
+Output [3]: [a#265L, b#267L, ta#270]
+Input [4]: [a#265L, b#267L, a#269L, ta#270]
+
+(61) Filter
+Input [2]: [job_id#300L, terms#324]
+Condition : ((size(terms#324, false) > 0) AND isnotnull(job_id#300L))
+
+(62) Project
+Output [2]: [job_id#300L AS b#271L, array_distinct(terms#324) AS tb#272]
+Input [2]: [job_id#300L, terms#324]
+
+(63) BroadcastExchange
+Input [2]: [b#271L, tb#272]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, true]),false), [plan_id=299]
+
+(64) BroadcastHashJoin
+Left keys [1]: [b#267L]
+Right keys [1]: [b#271L]
+Join type: Inner
+Join condition: ((cast(size(array_intersect(ta#270, tb#272), false) as double) / cast(size(array_union(ta#270, tb#272), false) as double)) >= 0.8)
+
+(65) Project
+Output [3]: [a#265L AS kept_id#329L, b#267L AS dup_id#330L, (cast(size(array_intersect(ta#270, tb#272), false) as double) / cast(size(array_union(ta#270, tb#272), false) as double)) AS jaccard#328]
+Input [5]: [a#265L, b#267L, ta#270, b#271L, tb#272]
+
+(66) AdaptiveSparkPlan
+Output [3]: [kept_id#329L, dup_id#330L, jaccard#328]
+Arguments: isFinalPlan=true
+
+(67) AdaptiveSparkPlan
+Output [3]: [kept_id#329L, dup_id#330L, jaccard#328]
+Arguments: isFinalPlan=false
+
+

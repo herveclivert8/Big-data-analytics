@@ -1,0 +1,448 @@
+== Physical Plan ==
+AdaptiveSparkPlan (76)
++- Project (75)
+   +- Window (74)
+      +- Sort (73)
+         +- Exchange (72)
+            +- Project (71)
+               +- Window (70)
+                  +- Sort (69)
+                     +- Exchange (68)
+                        +- Project (67)
+                           +- Project (66)
+                              +- SortMergeJoin LeftOuter (65)
+                                 :- Sort (44)
+                                 :  +- Exchange (43)
+                                 :     +- Project (42)
+                                 :        +- SortMergeJoin LeftOuter (41)
+                                 :           :- Sort (25)
+                                 :           :  +- Exchange (24)
+                                 :           :     +- BroadcastNestedLoopJoin Cross BuildRight (23)
+                                 :           :        :- HashAggregate (16)
+                                 :           :        :  +- Exchange (15)
+                                 :           :        :     +- HashAggregate (14)
+                                 :           :        :        +- Project (13)
+                                 :           :        :           +- BroadcastHashJoin Inner BuildRight (12)
+                                 :           :        :              :- Union (8)
+                                 :           :        :              :  :- Generate (4)
+                                 :           :        :              :  :  +- Project (3)
+                                 :           :        :              :  :     +- Filter (2)
+                                 :           :        :              :  :        +- Scan parquet  (1)
+                                 :           :        :              :  +- Project (7)
+                                 :           :        :              :     +- Filter (6)
+                                 :           :        :              :        +- Scan parquet  (5)
+                                 :           :        :              +- BroadcastExchange (11)
+                                 :           :        :                 +- Filter (10)
+                                 :           :        :                    +- Scan parquet  (9)
+                                 :           :        +- BroadcastExchange (22)
+                                 :           :           +- HashAggregate (21)
+                                 :           :              +- Exchange (20)
+                                 :           :                 +- HashAggregate (19)
+                                 :           :                    +- Filter (18)
+                                 :           :                       +- Scan parquet  (17)
+                                 :           +- Sort (40)
+                                 :              +- HashAggregate (39)
+                                 :                 +- Exchange (38)
+                                 :                    +- HashAggregate (37)
+                                 :                       +- HashAggregate (36)
+                                 :                          +- Exchange (35)
+                                 :                             +- HashAggregate (34)
+                                 :                                +- Union (33)
+                                 :                                   :- Filter (29)
+                                 :                                   :  +- Generate (28)
+                                 :                                   :     +- Filter (27)
+                                 :                                   :        +- Scan parquet  (26)
+                                 :                                   +- Project (32)
+                                 :                                      +- Filter (31)
+                                 :                                         +- Scan parquet  (30)
+                                 +- Sort (64)
+                                    +- HashAggregate (63)
+                                       +- Exchange (62)
+                                          +- HashAggregate (61)
+                                             +- HashAggregate (60)
+                                                +- Exchange (59)
+                                                   +- HashAggregate (58)
+                                                      +- Project (57)
+                                                         +- BroadcastHashJoin Inner BuildRight (56)
+                                                            :- Union (52)
+                                                            :  :- Filter (48)
+                                                            :  :  +- Generate (47)
+                                                            :  :     +- Filter (46)
+                                                            :  :        +- Scan parquet  (45)
+                                                            :  +- Project (51)
+                                                            :     +- Filter (50)
+                                                            :        +- Scan parquet  (49)
+                                                            +- BroadcastExchange (55)
+                                                               +- Filter (54)
+                                                                  +- Scan parquet  (53)
+
+
+(1) Scan parquet 
+Output [3]: [job_id#1142L, career_categories#1153, period#1161]
+Batched: true
+Location: InMemoryFileIndex [file:/home/herve/Documents/BDA/Humanitarian/data/gold/jobs_dedup]
+PushedFilters: [IsNotNull(period), IsNotNull(job_id)]
+ReadSchema: struct<job_id:bigint,career_categories:array<string>,period:string>
+
+(2) Filter
+Input [3]: [job_id#1142L, career_categories#1153, period#1161]
+Condition : (isnotnull(period#1161) AND isnotnull(job_id#1142L))
+
+(3) Project
+Output [2]: [job_id#1142L, career_categories#1153]
+Input [3]: [job_id#1142L, career_categories#1153, period#1161]
+
+(4) Generate
+Input [2]: [job_id#1142L, career_categories#1153]
+Arguments: explode(CASE WHEN (size(career_categories#1153, false) > 0) THEN career_categories#1153 ELSE [Unspecified] END), [job_id#1142L], false, [career_category#1618]
+
+(5) Scan parquet 
+Output [2]: [job_id#1620L, period#1639]
+Batched: true
+Location: InMemoryFileIndex [file:/home/herve/Documents/BDA/Humanitarian/data/gold/jobs_dedup]
+PushedFilters: [IsNotNull(period), IsNotNull(job_id)]
+ReadSchema: struct<job_id:bigint,period:string>
+
+(6) Filter
+Input [2]: [job_id#1620L, period#1639]
+Condition : (isnotnull(period#1639) AND isnotnull(job_id#1620L))
+
+(7) Project
+Output [2]: [job_id#1620L, All categories AS career_category#1619]
+Input [2]: [job_id#1620L, period#1639]
+
+(8) Union
+
+(9) Scan parquet 
+Output [2]: [job_id#1599L, skill#1600]
+Batched: true
+Location: InMemoryFileIndex [file:/home/herve/Documents/BDA/Humanitarian/data/gold/job_skills]
+PushedFilters: [IsNotNull(job_id)]
+ReadSchema: struct<job_id:bigint,skill:string>
+
+(10) Filter
+Input [2]: [job_id#1599L, skill#1600]
+Condition : isnotnull(job_id#1599L)
+
+(11) BroadcastExchange
+Input [2]: [job_id#1599L, skill#1600]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=5718]
+
+(12) BroadcastHashJoin
+Left keys [1]: [job_id#1142L]
+Right keys [1]: [job_id#1599L]
+Join type: Inner
+Join condition: None
+
+(13) Project
+Output [2]: [career_category#1618, skill#1600]
+Input [4]: [job_id#1142L, career_category#1618, job_id#1599L, skill#1600]
+
+(14) HashAggregate
+Input [2]: [career_category#1618, skill#1600]
+Keys [2]: [career_category#1618, skill#1600]
+Functions: []
+Aggregate Attributes: []
+Results [2]: [career_category#1618, skill#1600]
+
+(15) Exchange
+Input [2]: [career_category#1618, skill#1600]
+Arguments: hashpartitioning(career_category#1618, skill#1600, 16), ENSURE_REQUIREMENTS, [plan_id=5723]
+
+(16) HashAggregate
+Input [2]: [career_category#1618, skill#1600]
+Keys [2]: [career_category#1618, skill#1600]
+Functions: []
+Aggregate Attributes: []
+Results [2]: [career_category#1618, skill#1600]
+
+(17) Scan parquet 
+Output [1]: [period#1676]
+Batched: true
+Location: InMemoryFileIndex [file:/home/herve/Documents/BDA/Humanitarian/data/gold/jobs_dedup]
+ReadSchema: struct<period:string>
+
+(18) Filter
+Input [1]: [period#1676]
+Condition : atleastnnonnulls(1, period#1676)
+
+(19) HashAggregate
+Input [1]: [period#1676]
+Keys [1]: [period#1676]
+Functions: []
+Aggregate Attributes: []
+Results [1]: [period#1676]
+
+(20) Exchange
+Input [1]: [period#1676]
+Arguments: hashpartitioning(period#1676, 16), ENSURE_REQUIREMENTS, [plan_id=5725]
+
+(21) HashAggregate
+Input [1]: [period#1676]
+Keys [1]: [period#1676]
+Functions: []
+Aggregate Attributes: []
+Results [1]: [period#1676]
+
+(22) BroadcastExchange
+Input [1]: [period#1676]
+Arguments: IdentityBroadcastMode, [plan_id=5728]
+
+(23) BroadcastNestedLoopJoin
+Join type: Cross
+Join condition: None
+
+(24) Exchange
+Input [3]: [career_category#1618, skill#1600, period#1676]
+Arguments: hashpartitioning(career_category#1618, period#1676, 16), ENSURE_REQUIREMENTS, [plan_id=5738]
+
+(25) Sort
+Input [3]: [career_category#1618, skill#1600, period#1676]
+Arguments: [career_category#1618 ASC NULLS FIRST, period#1676 ASC NULLS FIRST], false, 0
+
+(26) Scan parquet 
+Output [3]: [job_id#1682L, career_categories#1693, period#1701]
+Batched: true
+Location: InMemoryFileIndex [file:/home/herve/Documents/BDA/Humanitarian/data/gold/jobs_dedup]
+PushedFilters: [IsNotNull(period)]
+ReadSchema: struct<job_id:bigint,career_categories:array<string>,period:string>
+
+(27) Filter
+Input [3]: [job_id#1682L, career_categories#1693, period#1701]
+Condition : (isnotnull(period#1701) AND atleastnnonnulls(1, period#1701))
+
+(28) Generate
+Input [3]: [job_id#1682L, career_categories#1693, period#1701]
+Arguments: explode(CASE WHEN (size(career_categories#1693, false) > 0) THEN career_categories#1693 ELSE [Unspecified] END), [job_id#1682L, period#1701], false, [career_category#1706]
+
+(29) Filter
+Input [3]: [job_id#1682L, period#1701, career_category#1706]
+Condition : isnotnull(career_category#1706)
+
+(30) Scan parquet 
+Output [2]: [job_id#1707L, period#1726]
+Batched: true
+Location: InMemoryFileIndex [file:/home/herve/Documents/BDA/Humanitarian/data/gold/jobs_dedup]
+PushedFilters: [IsNotNull(period)]
+ReadSchema: struct<job_id:bigint,period:string>
+
+(31) Filter
+Input [2]: [job_id#1707L, period#1726]
+Condition : (isnotnull(period#1726) AND atleastnnonnulls(1, period#1726))
+
+(32) Project
+Output [3]: [job_id#1707L, period#1726, All categories AS career_category#1731]
+Input [2]: [job_id#1707L, period#1726]
+
+(33) Union
+
+(34) HashAggregate
+Input [3]: [job_id#1682L, period#1701, career_category#1706]
+Keys [3]: [career_category#1706, period#1701, job_id#1682L]
+Functions: []
+Aggregate Attributes: []
+Results [3]: [career_category#1706, period#1701, job_id#1682L]
+
+(35) Exchange
+Input [3]: [career_category#1706, period#1701, job_id#1682L]
+Arguments: hashpartitioning(career_category#1706, period#1701, job_id#1682L, 16), ENSURE_REQUIREMENTS, [plan_id=5730]
+
+(36) HashAggregate
+Input [3]: [career_category#1706, period#1701, job_id#1682L]
+Keys [3]: [career_category#1706, period#1701, job_id#1682L]
+Functions: []
+Aggregate Attributes: []
+Results [3]: [career_category#1706, period#1701, job_id#1682L]
+
+(37) HashAggregate
+Input [3]: [career_category#1706, period#1701, job_id#1682L]
+Keys [2]: [career_category#1706, period#1701]
+Functions [1]: [partial_count(distinct job_id#1682L)]
+Aggregate Attributes [1]: [count(job_id#1682L)#1649L]
+Results [3]: [career_category#1706, period#1701, count#1821L]
+
+(38) Exchange
+Input [3]: [career_category#1706, period#1701, count#1821L]
+Arguments: hashpartitioning(career_category#1706, period#1701, 16), ENSURE_REQUIREMENTS, [plan_id=5734]
+
+(39) HashAggregate
+Input [3]: [career_category#1706, period#1701, count#1821L]
+Keys [2]: [career_category#1706, period#1701]
+Functions [1]: [count(distinct job_id#1682L)]
+Aggregate Attributes [1]: [count(job_id#1682L)#1649L]
+Results [3]: [career_category#1706, period#1701, count(job_id#1682L)#1649L AS n_ads#1645L]
+
+(40) Sort
+Input [3]: [career_category#1706, period#1701, n_ads#1645L]
+Arguments: [career_category#1706 ASC NULLS FIRST, period#1701 ASC NULLS FIRST], false, 0
+
+(41) SortMergeJoin
+Left keys [2]: [career_category#1618, period#1676]
+Right keys [2]: [career_category#1706, period#1701]
+Join type: LeftOuter
+Join condition: None
+
+(42) Project
+Output [4]: [career_category#1618, period#1676, skill#1600, n_ads#1645L]
+Input [6]: [career_category#1618, skill#1600, period#1676, career_category#1706, period#1701, n_ads#1645L]
+
+(43) Exchange
+Input [4]: [career_category#1618, period#1676, skill#1600, n_ads#1645L]
+Arguments: hashpartitioning(career_category#1618, period#1676, skill#1600, 16), ENSURE_REQUIREMENTS, [plan_id=5756]
+
+(44) Sort
+Input [4]: [career_category#1618, period#1676, skill#1600, n_ads#1645L]
+Arguments: [career_category#1618 ASC NULLS FIRST, period#1676 ASC NULLS FIRST, skill#1600 ASC NULLS FIRST], false, 0
+
+(45) Scan parquet 
+Output [3]: [job_id#1734L, career_categories#1745, period#1753]
+Batched: true
+Location: InMemoryFileIndex [file:/home/herve/Documents/BDA/Humanitarian/data/gold/jobs_dedup]
+PushedFilters: [IsNotNull(period), IsNotNull(job_id)]
+ReadSchema: struct<job_id:bigint,career_categories:array<string>,period:string>
+
+(46) Filter
+Input [3]: [job_id#1734L, career_categories#1745, period#1753]
+Condition : ((isnotnull(period#1753) AND isnotnull(job_id#1734L)) AND atleastnnonnulls(1, period#1753))
+
+(47) Generate
+Input [3]: [job_id#1734L, career_categories#1745, period#1753]
+Arguments: explode(CASE WHEN (size(career_categories#1745, false) > 0) THEN career_categories#1745 ELSE [Unspecified] END), [job_id#1734L, period#1753], false, [career_category#1758]
+
+(48) Filter
+Input [3]: [job_id#1734L, period#1753, career_category#1758]
+Condition : isnotnull(career_category#1758)
+
+(49) Scan parquet 
+Output [2]: [job_id#1759L, period#1778]
+Batched: true
+Location: InMemoryFileIndex [file:/home/herve/Documents/BDA/Humanitarian/data/gold/jobs_dedup]
+PushedFilters: [IsNotNull(period), IsNotNull(job_id)]
+ReadSchema: struct<job_id:bigint,period:string>
+
+(50) Filter
+Input [2]: [job_id#1759L, period#1778]
+Condition : ((isnotnull(period#1778) AND isnotnull(job_id#1759L)) AND atleastnnonnulls(1, period#1778))
+
+(51) Project
+Output [3]: [job_id#1759L, period#1778, All categories AS career_category#1783]
+Input [2]: [job_id#1759L, period#1778]
+
+(52) Union
+
+(53) Scan parquet 
+Output [2]: [job_id#1784L, skill#1785]
+Batched: true
+Location: InMemoryFileIndex [file:/home/herve/Documents/BDA/Humanitarian/data/gold/job_skills]
+PushedFilters: [IsNotNull(job_id), IsNotNull(skill)]
+ReadSchema: struct<job_id:bigint,skill:string>
+
+(54) Filter
+Input [2]: [job_id#1784L, skill#1785]
+Condition : (isnotnull(job_id#1784L) AND isnotnull(skill#1785))
+
+(55) BroadcastExchange
+Input [2]: [job_id#1784L, skill#1785]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=5743]
+
+(56) BroadcastHashJoin
+Left keys [1]: [job_id#1734L]
+Right keys [1]: [job_id#1784L]
+Join type: Inner
+Join condition: None
+
+(57) Project
+Output [4]: [job_id#1734L, period#1753, career_category#1758, skill#1785]
+Input [5]: [job_id#1734L, period#1753, career_category#1758, job_id#1784L, skill#1785]
+
+(58) HashAggregate
+Input [4]: [job_id#1734L, period#1753, career_category#1758, skill#1785]
+Keys [4]: [career_category#1758, period#1753, skill#1785, job_id#1734L]
+Functions: []
+Aggregate Attributes: []
+Results [4]: [career_category#1758, period#1753, skill#1785, job_id#1734L]
+
+(59) Exchange
+Input [4]: [career_category#1758, period#1753, skill#1785, job_id#1734L]
+Arguments: hashpartitioning(career_category#1758, period#1753, skill#1785, job_id#1734L, 16), ENSURE_REQUIREMENTS, [plan_id=5748]
+
+(60) HashAggregate
+Input [4]: [career_category#1758, period#1753, skill#1785, job_id#1734L]
+Keys [4]: [career_category#1758, period#1753, skill#1785, job_id#1734L]
+Functions: []
+Aggregate Attributes: []
+Results [4]: [career_category#1758, period#1753, skill#1785, job_id#1734L]
+
+(61) HashAggregate
+Input [4]: [career_category#1758, period#1753, skill#1785, job_id#1734L]
+Keys [3]: [career_category#1758, period#1753, skill#1785]
+Functions [1]: [partial_count(distinct job_id#1734L)]
+Aggregate Attributes [1]: [count(job_id#1734L)#1656L]
+Results [4]: [career_category#1758, period#1753, skill#1785, count#1825L]
+
+(62) Exchange
+Input [4]: [career_category#1758, period#1753, skill#1785, count#1825L]
+Arguments: hashpartitioning(career_category#1758, period#1753, skill#1785, 16), ENSURE_REQUIREMENTS, [plan_id=5752]
+
+(63) HashAggregate
+Input [4]: [career_category#1758, period#1753, skill#1785, count#1825L]
+Keys [3]: [career_category#1758, period#1753, skill#1785]
+Functions [1]: [count(distinct job_id#1734L)]
+Aggregate Attributes [1]: [count(job_id#1734L)#1656L]
+Results [4]: [career_category#1758, period#1753, skill#1785, count(job_id#1734L)#1656L AS n_with_skill#1787L]
+
+(64) Sort
+Input [4]: [career_category#1758, period#1753, skill#1785, n_with_skill#1787L]
+Arguments: [career_category#1758 ASC NULLS FIRST, period#1753 ASC NULLS FIRST, skill#1785 ASC NULLS FIRST], false, 0
+
+(65) SortMergeJoin
+Left keys [3]: [career_category#1618, period#1676, skill#1600]
+Right keys [3]: [career_category#1758, period#1753, skill#1785]
+Join type: LeftOuter
+Join condition: None
+
+(66) Project
+Output [5]: [career_category#1618, period#1676, skill#1600, coalesce(n_ads#1645L, 0) AS n_ads#1791L, coalesce(n_with_skill#1787L, 0) AS n_with_skill#1792L]
+Input [8]: [career_category#1618, period#1676, skill#1600, n_ads#1645L, career_category#1758, period#1753, skill#1785, n_with_skill#1787L]
+
+(67) Project
+Output [6]: [career_category#1618, period#1676, skill#1600, n_ads#1791L, n_with_skill#1792L, CASE WHEN (n_ads#1791L > 0) THEN (cast(n_with_skill#1792L as double) / cast(n_ads#1791L as double)) END AS share#1793]
+Input [5]: [career_category#1618, period#1676, skill#1600, n_ads#1791L, n_with_skill#1792L]
+
+(68) Exchange
+Input [6]: [career_category#1618, period#1676, skill#1600, n_ads#1791L, n_with_skill#1792L, share#1793]
+Arguments: hashpartitioning(career_category#1618, skill#1600, 16), ENSURE_REQUIREMENTS, [plan_id=5763]
+
+(69) Sort
+Input [6]: [career_category#1618, period#1676, skill#1600, n_ads#1791L, n_with_skill#1792L, share#1793]
+Arguments: [career_category#1618 ASC NULLS FIRST, skill#1600 ASC NULLS FIRST, period#1676 ASC NULLS FIRST], false, 0
+
+(70) Window
+Input [6]: [career_category#1618, period#1676, skill#1600, n_ads#1791L, n_with_skill#1792L, share#1793]
+Arguments: [lag(share#1793, -1, null) windowspecdefinition(career_category#1618, skill#1600, period#1676 ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS share_prev#1794, lag(share#1793, -3, null) windowspecdefinition(career_category#1618, skill#1600, period#1676 ASC NULLS FIRST, specifiedwindowframe(RowFrame, -3, -3)) AS share_3_ago#1795], [career_category#1618, skill#1600], [period#1676 ASC NULLS FIRST]
+
+(71) Project
+Output [11]: [career_category#1618, period#1676, skill#1600, n_ads#1791L, n_with_skill#1792L, share#1793, share_prev#1794, share_3_ago#1795, (share#1793 - share_prev#1794) AS change_1#1796, (share#1793 - share_3_ago#1795) AS change_3#1797, CASE WHEN (share_prev#1794 > 0.0) THEN ((share#1793 / share_prev#1794) - 1.0) END AS rel_growth_1#1798]
+Input [8]: [career_category#1618, period#1676, skill#1600, n_ads#1791L, n_with_skill#1792L, share#1793, share_prev#1794, share_3_ago#1795]
+
+(72) Exchange
+Input [11]: [career_category#1618, period#1676, skill#1600, n_ads#1791L, n_with_skill#1792L, share#1793, share_prev#1794, share_3_ago#1795, change_1#1796, change_3#1797, rel_growth_1#1798]
+Arguments: hashpartitioning(career_category#1618, period#1676, 16), ENSURE_REQUIREMENTS, [plan_id=5768]
+
+(73) Sort
+Input [11]: [career_category#1618, period#1676, skill#1600, n_ads#1791L, n_with_skill#1792L, share#1793, share_prev#1794, share_3_ago#1795, change_1#1796, change_3#1797, rel_growth_1#1798]
+Arguments: [career_category#1618 ASC NULLS FIRST, period#1676 ASC NULLS FIRST, n_with_skill#1792L DESC NULLS LAST, skill#1600 ASC NULLS FIRST], false, 0
+
+(74) Window
+Input [11]: [career_category#1618, period#1676, skill#1600, n_ads#1791L, n_with_skill#1792L, share#1793, share_prev#1794, share_3_ago#1795, change_1#1796, change_3#1797, rel_growth_1#1798]
+Arguments: [rank(n_with_skill#1792L, skill#1600) windowspecdefinition(career_category#1618, period#1676, n_with_skill#1792L DESC NULLS LAST, skill#1600 ASC NULLS FIRST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS _we0#1810], [career_category#1618, period#1676], [n_with_skill#1792L DESC NULLS LAST, skill#1600 ASC NULLS FIRST]
+
+(75) Project
+Output [12]: [career_category#1618, period#1676, skill#1600, n_ads#1791L, n_with_skill#1792L, share#1793, share_prev#1794, share_3_ago#1795, change_1#1796, change_3#1797, rel_growth_1#1798, CASE WHEN (n_with_skill#1792L > 0) THEN _we0#1810 END AS rank_in_period#1799]
+Input [12]: [career_category#1618, period#1676, skill#1600, n_ads#1791L, n_with_skill#1792L, share#1793, share_prev#1794, share_3_ago#1795, change_1#1796, change_3#1797, rel_growth_1#1798, _we0#1810]
+
+(76) AdaptiveSparkPlan
+Output [12]: [career_category#1618, period#1676, skill#1600, n_ads#1791L, n_with_skill#1792L, share#1793, share_prev#1794, share_3_ago#1795, change_1#1796, change_3#1797, rel_growth_1#1798, rank_in_period#1799]
+Arguments: isFinalPlan=false
+
+
