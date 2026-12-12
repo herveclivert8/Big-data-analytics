@@ -1,0 +1,359 @@
+== Physical Plan ==
+AdaptiveSparkPlan (66)
++- HashAggregate (65)
+   +- Exchange (64)
+      +- HashAggregate (63)
+         +- Union (62)
+            :- Project (30)
+            :  +- BroadcastHashJoin Inner BuildRight (29)
+            :     :- Filter (3)
+            :     :  +- Generate (2)
+            :     :     +- Scan parquet  (1)
+            :     +- BroadcastExchange (28)
+            :        +- Project (27)
+            :           +- Filter (26)
+            :              +- SortAggregate (25)
+            :                 +- Sort (24)
+            :                    +- Exchange (23)
+            :                       +- SortAggregate (22)
+            :                          +- Sort (21)
+            :                             +- Union (20)
+            :                                :- Project (11)
+            :                                :  +- Filter (10)
+            :                                :     +- Project (9)
+            :                                :        +- Filter (8)
+            :                                :           +- Project (7)
+            :                                :              +- Project (6)
+            :                                :                 +- Filter (5)
+            :                                :                    +- Scan csv  (4)
+            :                                +- Project (19)
+            :                                   +- Filter (18)
+            :                                      +- Project (17)
+            :                                         +- Filter (16)
+            :                                            +- Project (15)
+            :                                               +- Project (14)
+            :                                                  +- Filter (13)
+            :                                                     +- Scan ExistingRDD (12)
+            +- Project (61)
+               +- BroadcastHashJoin Inner BuildRight (60)
+                  :- Filter (34)
+                  :  +- Generate (33)
+                  :     +- Filter (32)
+                  :        +- Scan parquet  (31)
+                  +- BroadcastExchange (59)
+                     +- Project (58)
+                        +- Filter (57)
+                           +- SortAggregate (56)
+                              +- Sort (55)
+                                 +- Exchange (54)
+                                    +- SortAggregate (53)
+                                       +- Sort (52)
+                                          +- Union (51)
+                                             :- Project (42)
+                                             :  +- Filter (41)
+                                             :     +- Project (40)
+                                             :        +- Filter (39)
+                                             :           +- Project (38)
+                                             :              +- Project (37)
+                                             :                 +- Filter (36)
+                                             :                    +- Scan csv  (35)
+                                             +- Project (50)
+                                                +- Filter (49)
+                                                   +- Project (48)
+                                                      +- Filter (47)
+                                                         +- Project (46)
+                                                            +- Project (45)
+                                                               +- Filter (44)
+                                                                  +- Scan ExistingRDD (43)
+
+
+(1) Scan parquet 
+Output [2]: [job_id#135L, terms#159]
+Batched: true
+Location: InMemoryFileIndex [file:/home/herve/Documents/BDA/Humanitarian/data/gold/jobs_terms]
+ReadSchema: struct<job_id:bigint,terms:array<string>>
+
+(2) Generate
+Input [2]: [job_id#135L, terms#159]
+Arguments: explode(array_distinct(terms#159)), [job_id#135L], false, [term#1308]
+
+(3) Filter
+Input [2]: [job_id#135L, term#1308]
+Condition : isnotnull(term#1308)
+
+(4) Scan csv 
+Output [3]: [skill#1246, report_as#1247, ambiguous#1248]
+Batched: false
+Location: InMemoryFileIndex [file:/home/herve/Documents/BDA/Humanitarian/data/vocab/skills.csv]
+ReadSchema: struct<skill:string,report_as:string,ambiguous:string>
+
+(5) Filter
+Input [3]: [skill#1246, report_as#1247, ambiguous#1248]
+Condition : ((atleastnnonnulls(1, skill#1246) AND NOT lower(trim(skill#1246, None)) INSET airflow, amazon web services, apache airflow, apache kafka, apache spark, aws, azure, bigquery, computer vision, data engineering, data modeling, data modelling, databricks, dbt, deep learning, docker, etl, gcp, genai, generative ai, git, google cloud, kafka, kubernetes, llm, llms, looker, microsoft azure, microsoft fabric, mlops, ms fabric, postgres, postgresql, pyspark, snowflake, spark, tableau, terraform) AND NOT lower(skill#1246) INSET acid, basic, carbon, clean, cobra, cornerstone, crystal, dap, dart, factor, flux, forth, fp, helix, joy, julia, leverage, mode, numbers, orange, origin, outlier, paradox, planner, plus, pop-11, proprietary software, root, sc, scheme, union, universe, visit, xl)
+
+(6) Project
+Output [4]: [skill#1246, report_as#1247, ambiguous#1248, CASE WHEN (trim(skill#1246, None) = r) THEN R WHEN (trim(skill#1246, None) = c sharp) THEN c# ELSE skill#1246 END AS _name#1257]
+Input [3]: [skill#1246, report_as#1247, ambiguous#1248]
+
+(7) Project
+Output [5]: [skill#1246, report_as#1247, ambiguous#1248, _name#1257, filter(UDF(UDF(lower(regexp_replace(coalesce(_name#1257, ), (?<![A-Za-z0-9&/(])R(?![A-Za-z0-9&/)]), rlang, 1)))), lambdafunction(NOT RLIKE(lambda x_5#1274, ^[0-9]+$), lambda x_5#1274, false)) AS tokens#1273]
+Input [4]: [skill#1246, report_as#1247, ambiguous#1248, _name#1257]
+
+(8) Filter
+Input [5]: [skill#1246, report_as#1247, ambiguous#1248, _name#1257, tokens#1273]
+Condition : ((((_name#1257 = R) OR (size(filter(split(lower(_name#1257), [^\p{L}0-9+#]+, -1), lambdafunction(((NOT (lambda x_6#1275 = ) AND NOT lambda x_6#1275 IN (and,of,for,the,in,with,to,on,a,by)) AND NOT RLIKE(lambda x_6#1275, ^[0-9]+$)), lambda x_6#1275, false)), false) = size(tokens#1273, false))) AND (size(tokens#1273, false) >= 1)) AND (size(tokens#1273, false) <= 2))
+
+(9) Project
+Output [5]: [skill#1246, report_as#1247, ambiguous#1248, tokens#1273, array_join(tokens#1273,  , None) AS term#1276]
+Input [5]: [skill#1246, report_as#1247, ambiguous#1248, _name#1257, tokens#1273]
+
+(10) Filter
+Input [5]: [skill#1246, report_as#1247, ambiguous#1248, tokens#1273, term#1276]
+Condition : isnotnull(term#1276)
+
+(11) Project
+Output [5]: [skill#1246, report_as#1247, null AS skill_group#1251, term#1276, (((size(tokens#1273, false) = 1) AND NOT (term#1276 = rlang)) AND ((lower(ambiguous#1248) = true) OR term#1276 INSET ada, basic, go, io, julia, logo, max, mercury, processing, pure, rust, scratch, self, swift, transformer)) AS careful#1277]
+Input [5]: [skill#1246, report_as#1247, ambiguous#1248, tokens#1273, term#1276]
+
+(12) Scan ExistingRDD
+Output [3]: [skill#1252, report_as#1253, ambiguous#1254]
+Arguments: [skill#1252, report_as#1253, ambiguous#1254], MapPartitionsRDD[257] at applySchemaToPythonRDD at NativeMethodAccessorImpl.java:0, ExistingRDD, UnknownPartitioning(0)
+
+(13) Filter
+Input [3]: [skill#1252, report_as#1253, ambiguous#1254]
+Condition : NOT lower(skill#1252) INSET acid, basic, carbon, clean, cobra, cornerstone, crystal, dap, dart, factor, flux, forth, fp, helix, joy, julia, leverage, mode, numbers, orange, origin, outlier, paradox, planner, plus, pop-11, proprietary software, root, sc, scheme, union, universe, visit, xl
+
+(14) Project
+Output [4]: [skill#1252, report_as#1253, ambiguous#1254, CASE WHEN (trim(skill#1252, None) = r) THEN R WHEN (trim(skill#1252, None) = c sharp) THEN c# ELSE skill#1252 END AS _name#1395]
+Input [3]: [skill#1252, report_as#1253, ambiguous#1254]
+
+(15) Project
+Output [5]: [skill#1252, report_as#1253, ambiguous#1254, _name#1395, filter(UDF(UDF(lower(regexp_replace(coalesce(_name#1395, ), (?<![A-Za-z0-9&/(])R(?![A-Za-z0-9&/)]), rlang, 1)))), lambdafunction(NOT RLIKE(lambda x_5#1274, ^[0-9]+$), lambda x_5#1274, false)) AS tokens#1397]
+Input [4]: [skill#1252, report_as#1253, ambiguous#1254, _name#1395]
+
+(16) Filter
+Input [5]: [skill#1252, report_as#1253, ambiguous#1254, _name#1395, tokens#1397]
+Condition : ((((_name#1395 = R) OR (size(filter(split(lower(_name#1395), [^\p{L}0-9+#]+, -1), lambdafunction(((NOT (lambda x_6#1275 = ) AND NOT lambda x_6#1275 IN (and,of,for,the,in,with,to,on,a,by)) AND NOT RLIKE(lambda x_6#1275, ^[0-9]+$)), lambda x_6#1275, false)), false) = size(tokens#1397, false))) AND (size(tokens#1397, false) >= 1)) AND (size(tokens#1397, false) <= 2))
+
+(17) Project
+Output [5]: [skill#1252, report_as#1253, ambiguous#1254, tokens#1397, array_join(tokens#1397,  , None) AS term#1399]
+Input [5]: [skill#1252, report_as#1253, ambiguous#1254, _name#1395, tokens#1397]
+
+(18) Filter
+Input [5]: [skill#1252, report_as#1253, ambiguous#1254, tokens#1397, term#1399]
+Condition : isnotnull(term#1399)
+
+(19) Project
+Output [5]: [skill#1252, report_as#1253, null AS skill_group#1256, term#1399, (((size(tokens#1397, false) = 1) AND NOT (term#1399 = rlang)) AND ((lower(ambiguous#1254) = true) OR term#1399 INSET ada, basic, go, io, julia, logo, max, mercury, processing, pure, rust, scratch, self, swift, transformer)) AS careful#1401]
+Input [5]: [skill#1252, report_as#1253, ambiguous#1254, tokens#1397, term#1399]
+
+(20) Union
+
+(21) Sort
+Input [5]: [skill#1246, report_as#1247, skill_group#1251, term#1276, careful#1277]
+Arguments: [term#1276 ASC NULLS FIRST], false, 0
+
+(22) SortAggregate
+Input [5]: [skill#1246, report_as#1247, skill_group#1251, term#1276, careful#1277]
+Keys [1]: [term#1276]
+Functions [4]: [partial_first(skill#1246, false), partial_first(report_as#1247, false), partial_first(skill_group#1251, false), partial_first(careful#1277, false)]
+Aggregate Attributes [8]: [first#1403, valueSet#1404, first#1405, valueSet#1406, first#1407, valueSet#1408, first#1409, valueSet#1410]
+Results [9]: [term#1276, first#1411, valueSet#1412, first#1413, valueSet#1414, first#1415, valueSet#1416, first#1417, valueSet#1418]
+
+(23) Exchange
+Input [9]: [term#1276, first#1411, valueSet#1412, first#1413, valueSet#1414, first#1415, valueSet#1416, first#1417, valueSet#1418]
+Arguments: hashpartitioning(term#1276, 16), ENSURE_REQUIREMENTS, [plan_id=4333]
+
+(24) Sort
+Input [9]: [term#1276, first#1411, valueSet#1412, first#1413, valueSet#1414, first#1415, valueSet#1416, first#1417, valueSet#1418]
+Arguments: [term#1276 ASC NULLS FIRST], false, 0
+
+(25) SortAggregate
+Input [9]: [term#1276, first#1411, valueSet#1412, first#1413, valueSet#1414, first#1415, valueSet#1416, first#1417, valueSet#1418]
+Keys [1]: [term#1276]
+Functions [4]: [first(skill#1246, false), first(report_as#1247, false), first(skill_group#1251, false), first(careful#1277, false)]
+Aggregate Attributes [4]: [first(skill#1246)()#1363, first(report_as#1247)()#1365, first(skill_group#1251)()#1371, first(careful#1277)()#1377]
+Results [5]: [first(skill#1246)()#1363 AS skill#1364, first(report_as#1247)()#1365 AS report_as#1366, first(skill_group#1251)()#1371 AS skill_group#1372, term#1276, first(careful#1277)()#1377 AS careful#1378]
+
+(26) Filter
+Input [5]: [skill#1364, report_as#1366, skill_group#1372, term#1276, careful#1378]
+Condition : (isnotnull(careful#1378) AND NOT careful#1378)
+
+(27) Project
+Output [3]: [term#1276, coalesce(report_as#1366, skill#1364) AS skill#1278, skill_group#1372]
+Input [5]: [skill#1364, report_as#1366, skill_group#1372, term#1276, careful#1378]
+
+(28) BroadcastExchange
+Input [3]: [term#1276, skill#1278, skill_group#1372]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=4339]
+
+(29) BroadcastHashJoin
+Left keys [1]: [term#1308]
+Right keys [1]: [term#1276]
+Join type: Inner
+Join condition: None
+
+(30) Project
+Output [3]: [job_id#135L, skill#1278, skill_group#1372]
+Input [5]: [job_id#135L, term#1308, term#1276, skill#1278, skill_group#1372]
+
+(31) Scan parquet 
+Output [2]: [job_id#1311L, capitalised#1333]
+Batched: true
+Location: InMemoryFileIndex [file:/home/herve/Documents/BDA/Humanitarian/data/gold/jobs_terms]
+PushedFilters: [IsNotNull(capitalised)]
+ReadSchema: struct<job_id:bigint,capitalised:array<string>>
+
+(32) Filter
+Input [2]: [job_id#1311L, capitalised#1333]
+Condition : ((size(capitalised#1333, false) > 0) AND isnotnull(capitalised#1333))
+
+(33) Generate
+Input [2]: [job_id#1311L, capitalised#1333]
+Arguments: explode(capitalised#1333), [job_id#1311L], false, [term#1310]
+
+(34) Filter
+Input [2]: [job_id#1311L, term#1310]
+Condition : isnotnull(term#1310)
+
+(35) Scan csv 
+Output [3]: [skill#1337, report_as#1338, ambiguous#1339]
+Batched: false
+Location: InMemoryFileIndex [file:/home/herve/Documents/BDA/Humanitarian/data/vocab/skills.csv]
+ReadSchema: struct<skill:string,report_as:string,ambiguous:string>
+
+(36) Filter
+Input [3]: [skill#1337, report_as#1338, ambiguous#1339]
+Condition : ((atleastnnonnulls(1, skill#1337) AND NOT lower(trim(skill#1337, None)) INSET airflow, amazon web services, apache airflow, apache kafka, apache spark, aws, azure, bigquery, computer vision, data engineering, data modeling, data modelling, databricks, dbt, deep learning, docker, etl, gcp, genai, generative ai, git, google cloud, kafka, kubernetes, llm, llms, looker, microsoft azure, microsoft fabric, mlops, ms fabric, postgres, postgresql, pyspark, snowflake, spark, tableau, terraform) AND NOT lower(skill#1337) INSET acid, basic, carbon, clean, cobra, cornerstone, crystal, dap, dart, factor, flux, forth, fp, helix, joy, julia, leverage, mode, numbers, orange, origin, outlier, paradox, planner, plus, pop-11, proprietary software, root, sc, scheme, union, universe, visit, xl)
+
+(37) Project
+Output [4]: [skill#1337, report_as#1338, ambiguous#1339, CASE WHEN (trim(skill#1337, None) = r) THEN R WHEN (trim(skill#1337, None) = c sharp) THEN c# ELSE skill#1337 END AS _name#1347]
+Input [3]: [skill#1337, report_as#1338, ambiguous#1339]
+
+(38) Project
+Output [5]: [skill#1337, report_as#1338, ambiguous#1339, _name#1347, filter(UDF(UDF(lower(regexp_replace(coalesce(_name#1347, ), (?<![A-Za-z0-9&/(])R(?![A-Za-z0-9&/)]), rlang, 1)))), lambdafunction(NOT RLIKE(lambda x_5#1274, ^[0-9]+$), lambda x_5#1274, false)) AS tokens#1351]
+Input [4]: [skill#1337, report_as#1338, ambiguous#1339, _name#1347]
+
+(39) Filter
+Input [5]: [skill#1337, report_as#1338, ambiguous#1339, _name#1347, tokens#1351]
+Condition : ((((_name#1347 = R) OR (size(filter(split(lower(_name#1347), [^\p{L}0-9+#]+, -1), lambdafunction(((NOT (lambda x_6#1275 = ) AND NOT lambda x_6#1275 IN (and,of,for,the,in,with,to,on,a,by)) AND NOT RLIKE(lambda x_6#1275, ^[0-9]+$)), lambda x_6#1275, false)), false) = size(tokens#1351, false))) AND (size(tokens#1351, false) >= 1)) AND (size(tokens#1351, false) <= 2))
+
+(40) Project
+Output [5]: [skill#1337, report_as#1338, ambiguous#1339, tokens#1351, array_join(tokens#1351,  , None) AS term#1352]
+Input [5]: [skill#1337, report_as#1338, ambiguous#1339, _name#1347, tokens#1351]
+
+(41) Filter
+Input [5]: [skill#1337, report_as#1338, ambiguous#1339, tokens#1351, term#1352]
+Condition : isnotnull(term#1352)
+
+(42) Project
+Output [5]: [skill#1337, report_as#1338, null AS skill_group#1341, term#1352, (((size(tokens#1351, false) = 1) AND NOT (term#1352 = rlang)) AND ((lower(ambiguous#1339) = true) OR term#1352 INSET ada, basic, go, io, julia, logo, max, mercury, processing, pure, rust, scratch, self, swift, transformer)) AS careful#1353]
+Input [5]: [skill#1337, report_as#1338, ambiguous#1339, tokens#1351, term#1352]
+
+(43) Scan ExistingRDD
+Output [3]: [skill#1342, report_as#1343, ambiguous#1344]
+Arguments: [skill#1342, report_as#1343, ambiguous#1344], MapPartitionsRDD[257] at applySchemaToPythonRDD at NativeMethodAccessorImpl.java:0, ExistingRDD, UnknownPartitioning(0)
+
+(44) Filter
+Input [3]: [skill#1342, report_as#1343, ambiguous#1344]
+Condition : NOT lower(skill#1342) INSET acid, basic, carbon, clean, cobra, cornerstone, crystal, dap, dart, factor, flux, forth, fp, helix, joy, julia, leverage, mode, numbers, orange, origin, outlier, paradox, planner, plus, pop-11, proprietary software, root, sc, scheme, union, universe, visit, xl
+
+(45) Project
+Output [4]: [skill#1342, report_as#1343, ambiguous#1344, CASE WHEN (trim(skill#1342, None) = r) THEN R WHEN (trim(skill#1342, None) = c sharp) THEN c# ELSE skill#1342 END AS _name#1396]
+Input [3]: [skill#1342, report_as#1343, ambiguous#1344]
+
+(46) Project
+Output [5]: [skill#1342, report_as#1343, ambiguous#1344, _name#1396, filter(UDF(UDF(lower(regexp_replace(coalesce(_name#1396, ), (?<![A-Za-z0-9&/(])R(?![A-Za-z0-9&/)]), rlang, 1)))), lambdafunction(NOT RLIKE(lambda x_5#1274, ^[0-9]+$), lambda x_5#1274, false)) AS tokens#1398]
+Input [4]: [skill#1342, report_as#1343, ambiguous#1344, _name#1396]
+
+(47) Filter
+Input [5]: [skill#1342, report_as#1343, ambiguous#1344, _name#1396, tokens#1398]
+Condition : ((((_name#1396 = R) OR (size(filter(split(lower(_name#1396), [^\p{L}0-9+#]+, -1), lambdafunction(((NOT (lambda x_6#1275 = ) AND NOT lambda x_6#1275 IN (and,of,for,the,in,with,to,on,a,by)) AND NOT RLIKE(lambda x_6#1275, ^[0-9]+$)), lambda x_6#1275, false)), false) = size(tokens#1398, false))) AND (size(tokens#1398, false) >= 1)) AND (size(tokens#1398, false) <= 2))
+
+(48) Project
+Output [5]: [skill#1342, report_as#1343, ambiguous#1344, tokens#1398, array_join(tokens#1398,  , None) AS term#1400]
+Input [5]: [skill#1342, report_as#1343, ambiguous#1344, _name#1396, tokens#1398]
+
+(49) Filter
+Input [5]: [skill#1342, report_as#1343, ambiguous#1344, tokens#1398, term#1400]
+Condition : isnotnull(term#1400)
+
+(50) Project
+Output [5]: [skill#1342, report_as#1343, null AS skill_group#1346, term#1400, (((size(tokens#1398, false) = 1) AND NOT (term#1400 = rlang)) AND ((lower(ambiguous#1344) = true) OR term#1400 INSET ada, basic, go, io, julia, logo, max, mercury, processing, pure, rust, scratch, self, swift, transformer)) AS careful#1402]
+Input [5]: [skill#1342, report_as#1343, ambiguous#1344, tokens#1398, term#1400]
+
+(51) Union
+
+(52) Sort
+Input [5]: [skill#1337, report_as#1338, skill_group#1341, term#1352, careful#1353]
+Arguments: [term#1352 ASC NULLS FIRST], false, 0
+
+(53) SortAggregate
+Input [5]: [skill#1337, report_as#1338, skill_group#1341, term#1352, careful#1353]
+Keys [1]: [term#1352]
+Functions [4]: [partial_first(skill#1337, false), partial_first(report_as#1338, false), partial_first(skill_group#1341, false), partial_first(careful#1353, false)]
+Aggregate Attributes [8]: [first#1419, valueSet#1420, first#1421, valueSet#1422, first#1423, valueSet#1424, first#1425, valueSet#1426]
+Results [9]: [term#1352, first#1427, valueSet#1428, first#1429, valueSet#1430, first#1431, valueSet#1432, first#1433, valueSet#1434]
+
+(54) Exchange
+Input [9]: [term#1352, first#1427, valueSet#1428, first#1429, valueSet#1430, first#1431, valueSet#1432, first#1433, valueSet#1434]
+Arguments: hashpartitioning(term#1352, 16), ENSURE_REQUIREMENTS, [plan_id=4345]
+
+(55) Sort
+Input [9]: [term#1352, first#1427, valueSet#1428, first#1429, valueSet#1430, first#1431, valueSet#1432, first#1433, valueSet#1434]
+Arguments: [term#1352 ASC NULLS FIRST], false, 0
+
+(56) SortAggregate
+Input [9]: [term#1352, first#1427, valueSet#1428, first#1429, valueSet#1430, first#1431, valueSet#1432, first#1433, valueSet#1434]
+Keys [1]: [term#1352]
+Functions [4]: [first(skill#1337, false), first(report_as#1338, false), first(skill_group#1341, false), first(careful#1353, false)]
+Aggregate Attributes [4]: [first(skill#1337)()#1379, first(report_as#1338)()#1381, first(skill_group#1341)()#1387, first(careful#1353)()#1393]
+Results [5]: [first(skill#1337)()#1379 AS skill#1380, first(report_as#1338)()#1381 AS report_as#1382, first(skill_group#1341)()#1387 AS skill_group#1388, term#1352, first(careful#1353)()#1393 AS careful#1394]
+
+(57) Filter
+Input [5]: [skill#1380, report_as#1382, skill_group#1388, term#1352, careful#1394]
+Condition : (isnotnull(careful#1394) AND careful#1394)
+
+(58) Project
+Output [3]: [term#1352, coalesce(report_as#1382, skill#1380) AS skill#1354, skill_group#1388]
+Input [5]: [skill#1380, report_as#1382, skill_group#1388, term#1352, careful#1394]
+
+(59) BroadcastExchange
+Input [3]: [term#1352, skill#1354, skill_group#1388]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=4351]
+
+(60) BroadcastHashJoin
+Left keys [1]: [term#1310]
+Right keys [1]: [term#1352]
+Join type: Inner
+Join condition: None
+
+(61) Project
+Output [3]: [job_id#1311L, skill#1354, skill_group#1388]
+Input [5]: [job_id#1311L, term#1310, term#1352, skill#1354, skill_group#1388]
+
+(62) Union
+
+(63) HashAggregate
+Input [3]: [job_id#135L, skill#1278, skill_group#1372]
+Keys [3]: [job_id#135L, skill#1278, skill_group#1372]
+Functions: []
+Aggregate Attributes: []
+Results [3]: [job_id#135L, skill#1278, skill_group#1372]
+
+(64) Exchange
+Input [3]: [job_id#135L, skill#1278, skill_group#1372]
+Arguments: hashpartitioning(job_id#135L, skill#1278, skill_group#1372, 16), ENSURE_REQUIREMENTS, [plan_id=4357]
+
+(65) HashAggregate
+Input [3]: [job_id#135L, skill#1278, skill_group#1372]
+Keys [3]: [job_id#135L, skill#1278, skill_group#1372]
+Functions: []
+Aggregate Attributes: []
+Results [3]: [job_id#135L, skill#1278, skill_group#1372]
+
+(66) AdaptiveSparkPlan
+Output [3]: [job_id#135L, skill#1278, skill_group#1372]
+Arguments: isFinalPlan=false
+
+
