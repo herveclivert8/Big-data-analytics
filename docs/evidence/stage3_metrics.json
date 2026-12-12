@@ -1,0 +1,47 @@
+{
+  "started": "2026-12-12T00:26:40.216164+00:00",
+  "steps": {
+    "1_text": 4.4,
+    "2_reposts": 9.4,
+    "3_skills": 3.1,
+    "4_trends": 2.1,
+    "5_tfidf": 5.6
+  },
+  "rows": {
+    "silver_jobs": 4561,
+    "jobs_terms": 4561,
+    "repost_pairs": 5327,
+    "repost_detail": 732,
+    "repost_summary": 8,
+    "jobs_dedup": 3827,
+    "vocabulary_terms": 782,
+    "job_skills_with_reposts": 6892,
+    "job_skills": 5989,
+    "skill_trends": 7288,
+    "skill_trends_with_reposts": 7288,
+    "tfidf_features": 3827
+  },
+  "sizes_mb": {
+    "silver_jobs": 13.83,
+    "jobs_terms": 69.36,
+    "repost_pairs": 0.06,
+    "repost_detail": 0.05,
+    "repost_summary": 0.0,
+    "jobs_dedup": 38.08,
+    "job_skills_with_reposts": 0.03,
+    "job_skills": 0.03,
+    "skill_trends": 0.08,
+    "skill_trends_with_reposts": 0.09,
+    "tfidf_model": 0.84,
+    "tfidf_features": 17.34
+  },
+  "spark": {
+    "version": "4.3.0",
+    "master": "local[*]",
+    "driver_memory": "4g",
+    "shuffle_partitions": "16",
+    "cores": 16
+  },
+  "reposts_removed": 732,
+  "finished": "2026-12-12T00:27:06.695571+00:00"
+}

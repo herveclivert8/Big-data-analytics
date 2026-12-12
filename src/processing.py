@@ -1,5 +1,5 @@
 """
-Stage 3 - Process the ReliefWeb adverts at scale with Spark (silver -> gold).
+Stage 3 - Process the job adverts at scale with Spark (silver -> gold).
 
     0. (src/silver_jobs.py) bronze -> silver: one clean row per advert, no personal data
     1. clean text (no HTML / Markdown) -> words and word pairs
@@ -55,14 +55,52 @@ JACCARD_MIN = 0.80            # >= 80% of the same words/word pairs = same adver
 # on top of those flagged `ambiguous` in the Stage 2 vocabulary. Extend this after you
 # look at the most frequent matched skills (see the sanity check in main()).
 AMBIGUOUS = {"go", "basic", "processing", "scratch", "swift", "rust", "julia", "ada",
-             "logo", "self", "pure", "max", "io", "mercury"}
+             "logo", "self", "pure", "max", "io", "mercury",
+             "transformer"}              # also a French verb
+
+# Names in the vocabulary that are almost never the skill in real adverts, even with a
+# capital letter (found by reading the most frequent matches): never counted.
+NEVER_A_SKILL = {"plus", "origin", "scheme", "clean", "root", "mode", "basic",
+                 "joy", "carbon", "factor", "fp", "planner", "visit", "leverage", "numbers",
+                 "flux", "union", "sc", "universe", "cornerstone", "paradox", "pop-11",
+                 "forth", "crystal", "orange", "dart", "cobra", "xl", "acid", "helix", "dap",
+                 "outlier", "proprietary software",
+                 "julia"}              # almost always a recruiter's first name
+# Tools that the adverts name often but that the Wikipedia lists do not have (found by
+# reading the data roles): spelling in the adverts -> (name we count, careful match?)
+EXTRA_TOOLS = {
+    "aws": ("aws", False), "amazon web services": ("aws", False),
+    "azure": ("azure", False), "microsoft azure": ("azure", False),
+    "gcp": ("google cloud", False), "google cloud": ("google cloud", False),
+    "spark": ("spark", True), "apache spark": ("spark", False), "pyspark": ("spark", False),
+    "databricks": ("databricks", False), "snowflake": ("snowflake", True),
+    "dbt": ("dbt", False), "airflow": ("airflow", True), "apache airflow": ("airflow", False),
+    "kafka": ("kafka", False), "apache kafka": ("kafka", False),
+    "bigquery": ("bigquery", False), "tableau": ("tableau", True), "looker": ("looker", False),
+    "microsoft fabric": ("microsoft fabric", False), "ms fabric": ("microsoft fabric", False),
+    "postgres": ("postgresql", False), "postgresql": ("postgresql", False),
+    "git": ("git", False), "docker": ("docker", False), "kubernetes": ("kubernetes", False),
+    "terraform": ("terraform", False), "etl": ("etl", False), "mlops": ("mlops", False),
+    "llm": ("llm", False), "llms": ("llm", False), "generative ai": ("generative ai", False),
+    "genai": ("generative ai", False), "deep learning": ("deep learning", False),
+    "computer vision": ("computer vision", False), "data engineering": ("data engineering", False),
+    "data modeling": ("data modeling", False), "data modelling": ("data modeling", False),
+}
+# Small words that a skill name may lose without changing ("monitoring and evaluation").
+SMALL_WORDS = ["and", "of", "for", "the", "in", "with", "to", "on", "a", "by"]
 
 # Languages an advert may ask for (question 2). A mention is not always a requirement:
 # Stage 4 reads a sample of adverts by hand to see how often it is.
 LANGUAGES = {"english", "french", "arabic", "spanish", "portuguese", "russian", "chinese",
              "swahili", "kiswahili", "amharic", "somali", "kinyarwanda", "tigrinya", "oromo",
              "luganda", "lingala", "hausa", "dari", "pashto", "urdu", "ukrainian", "turkish",
-             "kurdish", "burmese", "bengali", "hindi"}
+             "kurdish", "burmese", "bengali", "hindi", "german", "dutch", "italian", "polish"}
+# ...and how German, French and Dutch adverts write them.
+LANGUAGE_NAMES = {"kiswahili": "swahili", "deutsch": "german", "deutschkenntnisse": "german",
+                  "englisch": "english", "englischkenntnisse": "english",
+                  "französisch": "french", "italienisch": "italian", "niederländisch": "dutch",
+                  "anglais": "english", "allemand": "german", "français": "french",
+                  "engels": "english", "duits": "german", "nederlands": "dutch"}
 
 
 # =============================================================== evidence for the report
@@ -132,6 +170,17 @@ def strip_markup(col):
     return F.trim(F.regexp_replace(c, r"\s+", " "))
 
 
+# Spark's lists of very common words ("the", "und", "les"...), for the advert languages.
+STOP_LANGUAGES = ["english", "german", "french", "dutch"]
+STOP_WORDS = []                # filled by load_stop_words(), once Spark is started
+
+
+def load_stop_words():
+    if not STOP_WORDS:
+        STOP_WORDS.extend(w for lang in STOP_LANGUAGES
+                          for w in StopWordsRemover.loadDefaultStopWords(lang))
+
+
 def tokenise(df, text_col, out_col="tokens"):
     """Lower-case words. Same function is used for adverts AND the vocabulary, so a
     skill like 'Monitoring and Evaluation' is spelt the same way on both sides."""
@@ -140,9 +189,9 @@ def tokenise(df, text_col, out_col="tokens"):
                                  r"(?<![A-Za-z0-9&/(])R(?![A-Za-z0-9&/)])", "rlang")
     df = df.withColumn("_t", F.lower(protected))
     # words may end in ++ or # (c++, c#, f#); 1-letter words are dropped
-    df = RegexTokenizer(inputCol="_t", outputCol="_w", pattern=r"[a-z0-9]+(?:\+\+|#)?",
+    df = RegexTokenizer(inputCol="_t", outputCol="_w", pattern=r"[\p{L}0-9]+(?:\+\+|#)?",
                         gaps=False, minTokenLength=2).transform(df)
-    df = StopWordsRemover(inputCol="_w", outputCol="_s").transform(df)
+    df = StopWordsRemover(inputCol="_w", outputCol="_s", stopWords=STOP_WORDS).transform(df)
     df = df.withColumn(out_col, F.filter("_s", lambda t: ~t.rlike(r"^[0-9]+$")))  # no numbers
     return df.drop("_t", "_w", "_s")
 
@@ -155,7 +204,8 @@ def add_terms(df):
 
 # A word written with a capital letter in the middle of a sentence ("skills in Excel"),
 # not after a full stop ("Excel in your work..."). Used for ambiguous skill names.
-MID_SENTENCE_CAPITAL = r"(?<=[a-z0-9,;:)]\s)([A-Z][A-Za-z0-9+#]*)"
+# "Go-to-Market" and "Go-live" are not the language Go.
+MID_SENTENCE_CAPITAL = r"(?<=[a-z0-9,;:)]\s)(?!Go[- ](?i:to|live|lives|market)\b)([A-Z][A-Za-z0-9+#]*)"
 
 
 def prepare_text(jobs):
@@ -230,10 +280,23 @@ def load_vocabulary(spark, vocab_csv):
         v = v.withColumn("ambiguous", F.lit("false"))
     if "skill_group" not in v.columns:
         v = v.withColumn("skill_group", F.lit(None).cast("string"))
+    # add the tools that are missing from Wikipedia; they replace the same names in the file
+    extra = spark.createDataFrame(
+        [(s, name, str(careful).lower()) for s, (name, careful) in EXTRA_TOOLS.items()],
+        "skill string, report_as string, ambiguous string")
+    v = (v.filter(~F.lower(F.trim("skill")).isin(*EXTRA_TOOLS))
+          .unionByName(extra, allowMissingColumns=True))
     # the vocabulary is lower case, but tokenise() only protects a capital R (-> 'rlang'),
     # which is already a careful match: the lower-case letter r is never counted
-    v = v.withColumn("_name", F.when(F.trim("skill") == "r", F.lit("R")).otherwise(F.col("skill")))
+    v = v.withColumn("_name", F.when(F.trim("skill") == "r", F.lit("R"))
+                     .when(F.trim("skill") == "c sharp", F.lit("c#")).otherwise(F.col("skill")))
     v = tokenise(v, "_name")
+    # tokenise() drops one-letter and very common words: 'q-learning' would become
+    # 'learning' and match everywhere. Skip a name that lost a part that matters.
+    parts = F.filter(F.split(F.lower("_name"), r"[^\p{L}0-9+#]+"),
+                     lambda w: (w != "") & ~w.isin(SMALL_WORDS) & ~w.rlike(r"^[0-9]+$"))
+    v = v.filter((F.col("_name") == "R") | (F.size(parts) == F.size("tokens")))
+    v = v.filter(~F.lower("skill").isin(*NEVER_A_SKILL))
     v = (v.filter(F.size("tokens").between(1, 2))            # words and word pairs only
           .withColumn("term", F.array_join("tokens", " "))
           .withColumn("careful", (F.size("tokens") == 1) & (F.col("term") != "rlang") &
@@ -259,58 +322,57 @@ def match_skills(jobs, vocab):
 
 # =============================================================== 4. trends
 def skill_trends(jobs, job_skills, min_year=None):
-    """Share of adverts mentioning each skill, per year and career category,
+    """Share of adverts mentioning each skill, per period (a day for Arbeitnow, a year
+    for ReliefWeb) and career category,
     plus growth measured with window functions (lag, rank)."""
     cats = F.when(F.size("career_categories") > 0, F.col("career_categories")) \
             .otherwise(F.array(F.lit("Unspecified")))
-    by_cat = jobs.select("job_id", "posted_year",
+    by_cat = jobs.select("job_id", "period",
                          F.explode(cats).alias("career_category"))
-    overall = jobs.select("job_id", "posted_year",
+    overall = jobs.select("job_id", "period",
                           F.lit("All categories").alias("career_category"))
-    base = by_cat.unionByName(overall).filter(F.col("posted_year").isNotNull())
+    base = by_cat.unionByName(overall).filter(F.col("period").isNotNull())
 
-    n_ads = base.groupBy("career_category", "posted_year") \
+    n_ads = base.groupBy("career_category", "period") \
                 .agg(F.countDistinct("job_id").alias("n_ads"))
     counts = (base.join(job_skills, "job_id")
-              .groupBy("career_category", "posted_year", "skill")
+              .groupBy("career_category", "period", "skill")
               .agg(F.countDistinct("job_id").alias("n_with_skill")))
 
-    # full grid (category x skill x every year) so missing years count as 0
-    spark = jobs.sparkSession
-    lo, hi = jobs.agg(F.min("posted_year"), F.max("posted_year")).first()
-    years = spark.range(lo, hi + 1).select(F.col("id").cast("int").alias("posted_year"))
+    # full grid (category x skill x every period) so missing periods count as 0
+    periods = jobs.select("period").dropna().distinct()
     grid = (counts.select("career_category", "skill").distinct()
-            .crossJoin(years)
-            .join(n_ads, ["career_category", "posted_year"], "left")
-            .join(counts, ["career_category", "posted_year", "skill"], "left")
+            .crossJoin(periods)
+            .join(n_ads, ["career_category", "period"], "left")
+            .join(counts, ["career_category", "period", "skill"], "left")
             .fillna({"n_ads": 0, "n_with_skill": 0})
             .withColumn("share", F.when(F.col("n_ads") > 0,
                                         F.col("n_with_skill") / F.col("n_ads"))))
 
-    w = Window.partitionBy("career_category", "skill").orderBy("posted_year")
-    w_rank = Window.partitionBy("career_category", "posted_year") \
+    w = Window.partitionBy("career_category", "skill").orderBy("period")
+    w_rank = Window.partitionBy("career_category", "period") \
                    .orderBy(F.desc("n_with_skill"), "skill")
     return (grid
-            .withColumn("share_prev_year", F.lag("share", 1).over(w))
-            .withColumn("share_3y_ago", F.lag("share", 3).over(w))
-            .withColumn("change_1y", F.col("share") - F.col("share_prev_year"))
-            .withColumn("change_3y", F.col("share") - F.col("share_3y_ago"))
-            .withColumn("rel_growth_1y", F.when(F.col("share_prev_year") > 0,
-                        F.col("share") / F.col("share_prev_year") - 1))
-            .withColumn("rank_in_year", F.when(F.col("n_with_skill") > 0,
+            .withColumn("share_prev", F.lag("share", 1).over(w))
+            .withColumn("share_3_ago", F.lag("share", 3).over(w))
+            .withColumn("change_1", F.col("share") - F.col("share_prev"))
+            .withColumn("change_3", F.col("share") - F.col("share_3_ago"))
+            .withColumn("rel_growth_1", F.when(F.col("share_prev") > 0,
+                        F.col("share") / F.col("share_prev") - 1))
+            .withColumn("rank_in_period", F.when(F.col("n_with_skill") > 0,
                                                F.rank().over(w_rank))))
 
 
 # =============================================================== 5. TF-IDF
 def fit_tfidf(jobs, vocab_size=100_000, min_df=5):
     """Counts -> IDF -> L2-normalised, so cosine similarity = dot product.
-    The fitted model keeps the vocabulary: Stage 4 transforms the CV with it."""
+    The fitted model keeps the vocabulary: Stage 5 transforms the CV with it."""
     pipe = Pipeline(stages=[
         CountVectorizer(inputCol="terms", outputCol="tf", vocabSize=vocab_size, minDF=min_df),
         IDF(inputCol="tf", outputCol="tfidf_raw", minDocFreq=min_df),
         Normalizer(inputCol="tfidf_raw", outputCol="tfidf", p=2.0)])
     model = pipe.fit(jobs)
-    return model, model.transform(jobs).select("job_id", "title", "posted_year",
+    return model, model.transform(jobs).select("job_id", "title", "period",
                                                 "is_open", "tfidf")
 
 
@@ -324,36 +386,45 @@ def top_terms(model, features_row, k=10):
 
 # =============================================================== question 3 helpers
 def repost_summary(jobs, pairs):
-    """Per year: adverts, reposts removed, and how many reposts were in another country."""
-    facts = jobs.select("job_id", "posted_year", "created", F.array_sort("countries").alias("c"))
+    """Per period: adverts, reposts removed, and how many reposts were in another country
+    or another place. `detail` also says if the title is the same, for checking by hand."""
+    facts = jobs.select("job_id", "period", "created", F.array_sort("countries").alias("c"), "cities",
+                        F.lower(F.trim("title")).alias("t"))
     a = facts.select(F.col("job_id").alias("kept_id"), F.col("created").alias("kept_created"),
-                     F.col("c").alias("kept_countries"))
-    b = facts.select(F.col("job_id").alias("dup_id"), "posted_year", "created",
-                     F.col("c").alias("dup_countries"))
+                     F.col("c").alias("kept_countries"), F.col("cities").alias("kept_cities"),
+                     F.col("t").alias("kept_title"))
+    b = facts.select(F.col("job_id").alias("dup_id"), "period", "created",
+                     F.col("c").alias("dup_countries"), F.col("cities").alias("dup_cities"),
+                     F.col("t").alias("dup_title"))
     # one row per removed advert: the closest earlier advert it repeats
     w = Window.partitionBy("dup_id").orderBy(F.desc("jaccard"), "kept_id")
     detail = (pairs.join(a, "kept_id").join(b, "dup_id")
               .withColumn("_rn", F.row_number().over(w)).filter("_rn = 1").drop("_rn")
               .withColumn("other_country", F.col("kept_countries") != F.col("dup_countries"))
+              .withColumn("other_place", F.col("kept_cities") != F.col("dup_cities"))
+              .withColumn("same_title", F.col("kept_title") == F.col("dup_title"))
               .withColumn("days_apart", F.datediff("created", "kept_created")))
-    per_year = (jobs.groupBy("posted_year").agg(F.count("*").alias("n_ads"))
-                .join(detail.groupBy("posted_year").agg(
+    per_period = (jobs.groupBy("period").agg(F.count("*").alias("n_ads"))
+                .join(detail.groupBy("period").agg(
                           F.count("*").alias("n_reposts"),
                           F.sum(F.col("other_country").cast("int")).alias("n_other_country"),
+                          F.sum(F.col("other_place").cast("int")).alias("n_other_place"),
+                          F.sum(F.col("same_title").cast("int")).alias("n_same_title"),
                           F.expr("percentile_approx(days_apart, 0.5)").alias("median_days_apart")),
-                      "posted_year", "left")
-                .fillna({"n_reposts": 0, "n_other_country": 0})
+                      "period", "left")
+                .fillna({"n_reposts": 0, "n_other_country": 0, "n_other_place": 0,
+                         "n_same_title": 0})
                 .withColumn("share_reposts", F.col("n_reposts") / F.col("n_ads"))
-                .orderBy("posted_year"))
-    return detail, per_year
+                .orderBy("period"))
+    return detail, per_period
 
 
 def languages_asked(jobs):
     """Languages named in the advert (a mention, not always a requirement)."""
-    langs = F.array(*[F.lit(x) for x in sorted(LANGUAGES)])
+    langs = F.array(*[F.lit(x) for x in sorted(LANGUAGES | set(LANGUAGE_NAMES))])
+    other = F.create_map(*[F.lit(x) for pair in LANGUAGE_NAMES.items() for x in pair])
     return F.array_sort(F.array_distinct(
-        F.transform(F.array_intersect("tokens", langs),
-                    lambda x: F.when(x == "kiswahili", "swahili").otherwise(x))))
+        F.transform(F.array_intersect("tokens", langs), lambda x: F.coalesce(other[x], x))))
 
 
 # =============================================================== main
@@ -380,6 +451,7 @@ def main():
     spark = bda.spark("a2-humanitarian-stage3", memory=args.memory,
                       shuffle_partitions=args.partitions)
     spark.conf.set("spark.sql.session.timeZone", "UTC")
+    load_stop_words()
     print("Spark UI:", spark.sparkContext.uiWebUrl)
     real_run = args.data == "data" and not args.sample
     ev = Evidence(ROOT / "docs" / "evidence" if real_run else data / "evidence", spark)
@@ -403,12 +475,12 @@ def main():
         ev.plan("2_repost_candidates_join", pairs)
         write(pairs, gold / "repost_pairs", ev, "repost_pairs")
         pairs = spark.read.parquet(str(gold / "repost_pairs"))
-        detail, per_year = repost_summary(terms, pairs)
+        detail, per_period = repost_summary(terms, pairs)
         write(detail, gold / "repost_detail", ev, "repost_detail")
-        write(per_year, gold / "repost_summary", ev, "repost_summary")
+        write(per_period, gold / "repost_summary", ev, "repost_summary")
         write(kept.drop("tokens", "bigrams"), gold / "jobs_dedup", ev, "jobs_dedup")
         kept = spark.read.parquet(str(gold / "jobs_dedup"))
-        per_year.show(50)
+        per_period.show(50)
 
     # 3. skills: matched once on ALL adverts; the de-duplicated set is a semi-join
     with ev.step("3_skills"):
@@ -422,7 +494,7 @@ def main():
         write(skills, gold / "job_skills", ev, "job_skills")
         skills = spark.read.parquet(str(gold / "job_skills"))
         print("most frequent matches (look for false positives, extend AMBIGUOUS):")
-        skills.groupBy("skill").count().orderBy(F.desc("count")).show(25, truncate=False)
+        skills.groupBy("skill").count().orderBy(F.desc("count")).show(40, truncate=False)
 
     # 4. trends with window functions, without and with the reposts (question 3)
     with ev.step("4_trends"):
