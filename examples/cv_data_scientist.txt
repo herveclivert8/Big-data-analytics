@@ -1,0 +1,19 @@
+EXAMPLE CV (invented person, for testing)
+
+Junior data scientist with a Master's degree in Mathematical Sciences, big data stream.
+Looking for a first position in data science or machine learning. Speaks English and French.
+
+Education
+- Master in Mathematical Sciences: statistics, machine learning, big data analytics, optimisation
+- Bachelor in Mathematics and Computer Science
+
+Experience
+- Data science intern, six months: cleaned survey data with Python and pandas, trained
+  classification models with scikit-learn, and presented the results to the programme team
+- Research project: built a job recommender with Apache Spark and TF-IDF on several thousand adverts
+- Teaching assistant in statistics and linear algebra
+
+Skills
+- Python, R, SQL, pandas, scikit-learn, PyTorch, Apache Spark, Git
+- Statistics, machine learning, time series, data visualization
+- Power BI, Excel, LaTeX
