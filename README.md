@@ -40,6 +40,7 @@ The questions of the brief need ReliefWeb (jobs since 2011, East Africa). With A
 | 4b. Check the answers | `python3 src/check_answers.py` | `docs/answers/checks.md`, and samples to read by hand in `data/reading_samples/` |
 | 4c. Notebook | `jupyter nbconvert --to notebook --execute --inplace notebooks/stage4_answers.ipynb` | the same answers, with outputs visible |
 | 5. Recommend jobs for a CV | `python3 src/recommend.py examples/cv_data_scientist.txt` | `docs/recommendations/`: the 10 best open jobs and the skills they share with the CV |
+| 5. The same, with an interface | `streamlit run app.py` | opens in the browser: jobs for a CV, skills to learn, the Stage 4 answers |
 
 ## Files
 
@@ -52,6 +53,7 @@ The questions of the brief need ReliefWeb (jobs since 2011, East Africa). With A
 - `src/answers.py`: Stage 4, tables, charts and sentences for the three questions, with 95% intervals.
 - `src/check_answers.py`: Stage 4, checks with other methods (all pairs without MinHash, skills in the raw pages).
 - `src/recommend.py`: Stage 5, CV text to the 10 closest open jobs. Options: `--languages`, `--levels`, `--check` (tests), `--summary` (count the judgements).
+- `app.py`: the Streamlit interface of the recommender (only this computer can open it; CVs are not saved). Screenshots in `docs/app/`.
 - `examples/`: two invented CVs to try. Put your own in `data/cvs/` (never sent to GitHub), without name or contact details.
 - `notebooks/`: Stages 4 and 5 with their outputs.
 - `tests/`: fake adverts with known reposts and trends, to test Stage 3.
