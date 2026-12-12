@@ -69,10 +69,10 @@ class Recommender:
         vector = self.model.transform(cv).first()["tfidf"]
         return vector, sorted(r.skill for r in match_skills(cv, self.vocab).collect())
 
-    def recommend(self, text, n=10, languages=None, levels=None):
+    def recommend(self, text, n=10, languages=None, levels=None, countries=None):
         vector, cv_skills = self.read_cv(text)
         if vector.numNonzeros() == 0:
-            raise SystemExit("No word of this CV appears in the adverts: is it a text file, in English?")
+            raise ValueError("No word of this CV appears in the adverts: is it a text file, in English?")
         jobs = self.jobs
         if languages:
             unknown = [x for x in LANGUAGE_CHOICES if x not in languages]
@@ -80,6 +80,8 @@ class Recommender:
             jobs = jobs.filter(~F.arrays_overlap("languages_asked", F.array(*map(F.lit, unknown))))
         if levels:
             jobs = jobs.filter(F.col("experience").isin(*levels))
+        if countries:
+            jobs = jobs.filter(F.col("country").isin(*countries))
 
         # every vector has length 1, so the dot product is the cosine similarity
         cosine = F.udf(lambda v: float(v.dot(vector)), "double")
@@ -105,6 +107,7 @@ def save(top, path):
             top[column] = [old[column].get(url, "") for url in top["url"]]
     path.parent.mkdir(parents=True, exist_ok=True)
     top.to_csv(path, index=False)
+    return top
 
 
 def summary(folder):
@@ -180,7 +183,11 @@ def main():
         check(rec, data)
     levels = sorted({x for name in args.levels or [] for x in LEVELS[name]})
     for path in map(Path, args.cv):
-        top, cv_skills = rec.recommend(path.read_text(encoding="utf-8"), languages=args.languages, levels=levels)
+        try:
+            top, cv_skills = rec.recommend(path.read_text(encoding="utf-8"), languages=args.languages, levels=levels)
+        except ValueError as problem:
+            print(f"\n=== {path.name}: {problem}")
+            continue
         save(top, OUT / f"{path.stem}.csv")
         print(f"\n=== {path.name}\nskills found in the CV: {', '.join(cv_skills) or 'none'}\n")
         for r in top.itertuples():
