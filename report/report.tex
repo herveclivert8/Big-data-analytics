@@ -1,0 +1,290 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=2cm]{geometry}
+\usepackage{graphicx,booktabs,tabularx,array,caption,subcaption,enumitem,xcolor}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlist{nosep,leftmargin=1.4em}
+\setlength{\parskip}{4pt}\setlength{\parindent}{0pt}
+\setlength{\textfloatsep}{8pt}\setlength{\floatsep}{8pt}\setlength{\intextsep}{8pt}
+
+% Anything still to fill in is shown in red. Search for \todo before you hand in.
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TO DO: #1]}}}
+
+\title{\vspace{-1.2cm}\textbf{The job market for data skills, and which jobs fit your CV}\\
+\large Big Data Analytics, Assignment 2, Project 4}
+\author{Group 4: \todo{names of all members}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.6cm}
+
+\begin{abstract}\noindent
+We collected 4,561 job adverts from the Arbeitnow API, built a vocabulary of 996 skills from Wikipedia, and
+processed both with Spark. Python and SQL are the safest skills to show: they are named in 61\% and 51\% of the
+243 data roles. About 16\% of the adverts are reposts, but removing them hardly changes the results.
+In Germany, France, the Netherlands and Switzerland, about six data roles in ten need a local language. Our product is a recommender that
+reads a CV and returns the ten closest open jobs with the skills they share. Our data covers only eight days,
+so it describes the market at one moment and cannot show which skills are growing.
+\end{abstract}
+
+\section{Questions and data}
+
+The brief uses the ReliefWeb API, which has humanitarian jobs since 2011. Our request for access was refused because our
+application name was not approved. With our instructor's agreement to use another free API, we moved to
+\href{https://www.arbeitnow.com}{Arbeitnow}. It lists current adverts only, almost all in five European
+countries, and very few are humanitarian. We therefore ask the closest questions this data can answer:
+
+\begin{enumerate}
+\item Which data skills do employers ask for most, and did that change during the period?
+\item What do employers ask of data roles in Germany, compared with the other countries?
+\item How many adverts are reposts, and how does removing them change the answers?
+\end{enumerate}
+
+\begin{table}[h]\centering\small
+\caption{The data at each layer. Sizes are on disk: compressed JSON for bronze, Parquet for silver and gold.}
+\label{tab:data}
+\begin{tabularx}{\textwidth}{@{}lXrr@{}}
+\toprule
+Layer & Content & Rows & Size \\ \midrule
+Bronze, Arbeitnow & 27 API pages, exactly as received (4,576 adverts, 4,561 different) & 4,576 & 9.4 MB \\
+Bronze, Wikipedia & 20 list pages (HTML) & 20 & 0.9 MB \\
+Silver & one clean row per advert, without contact details & 4,561 & 13.8 MB \\
+Gold, text & words and word pairs of every advert & 4,561 & 69.4 MB \\
+Gold, features & TF-IDF vectors, without reposts & 3,827 & 17.3 MB \\ \bottomrule
+\end{tabularx}
+\end{table}
+
+The adverts were posted from 4 to 11 December 2026 and collected on 12 December. They come from Germany (1,975), the
+United Kingdom (1,337), France (590), the Netherlands (352) and Switzerland (307). About 60\% are written in English,
+30\% in German, 7\% in French and 3\% in Dutch.
+
+\section{Method}
+
+\textbf{Stage 1, collect.} The collector asks for one page at a time, waits two seconds between requests, says who we are in the
+User-Agent, and respects \texttt{robots.txt}. It saves each page as it came and records its progress, so it can
+continue after a power cut. The contact address stays in a file that is never sent to GitHub.
+
+\textbf{Stage 2, scrape.} We read 20 Wikipedia list pages (programming languages, statistical software, machine
+learning and others) and cleaned the names. The result is 996 skills, each with the page it came from, and 16 of them
+are marked as ordinary words that need care, such as \emph{go} and \emph{excel}.
+
+\textbf{Stage 3, process with Spark.}
+\begin{itemize}
+\item \emph{Clean.} We remove HTML, e-mail addresses, phone numbers and lines that name a contact person.
+      Simple rules give the country, the experience level, the language and whether the job is a data role (from its title).
+\item \emph{Reposts.} Each advert becomes a set of words and word pairs. MinHash with 40 hash functions, in 10 bands of 4,
+      proposes candidate pairs; we then compute their exact Jaccard similarity and call the later advert
+      a repost if it is at least 0.8.
+\item \emph{Skills.} We join the words and word pairs with the vocabulary. Names that are ordinary words count only when they have a
+      capital letter in mid-sentence, so ``we excel'' is not Excel.
+\item \emph{Trends.} Window functions (\texttt{lag}, \texttt{rank}) compare each skill with the days before, per job category.
+\item \emph{TF-IDF.} Words and word pairs found in at least 5 adverts, with vectors of length 1.
+\end{itemize}
+
+\textbf{What went wrong, and what we changed.} Reading the most frequent matches was essential. At first \emph{q-learning} lost its
+``q'' and matched \emph{learning} in 915 adverts, and Wikipedia names such as \emph{Visit} and
+\emph{Leverage} matched 269 and 248. Common tools were also missing from Wikipedia's lists: AWS alone appears in
+55 of the 243 data roles. We excluded about 35 misleading names and added 26 tools and topics by hand.
+
+\section{Answers to the three questions}
+
+All intervals are 95\% intervals from a bootstrap that draws \emph{companies} at random, not adverts, because
+one company can publish many similar adverts. We call a difference \emph{clear} only if it remains after a
+Bonferroni correction for the number of comparisons.
+
+\subsection{Which data skills are asked for most, and did that change?}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.92\textwidth]{q1_data_skills.png}
+\caption{Left: share of the 243 data roles that name each skill. Right: change between the first half
+(4 to 8 December) and the second half (9 to 11 December), in all 3,827 adverts. Every interval includes zero.}
+\label{fig:q1}
+\end{figure}
+
+Python (61\%) and SQL (51\%) are far ahead, followed by machine learning (30\%). Then comes a group with close values: data engineering, AWS, Azure,
+LLMs, Databricks, Google Cloud and dbt (17 to 23\%). Data skills are not only for data roles: 37\% of all adverts name at least one.
+No skill changed clearly. The largest change is Python, $+1.6$ points, with an interval from $-1.4$ to $+4.7$.
+
+\textbf{How sure are we?} Sure about Python and SQL: the interval for Python is 54\% to 68\%. Not sure about the order
+from fourth place down, where intervals overlap. We \emph{cannot} say which skills are growing, because eight days are too short,
+and adverts from the first days that closed quickly are already missing. A skill counts when it is named, even as ``nice to have''.
+
+\subsection{Data roles in Germany and in the other countries}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.6\textwidth]{q2_data_roles.png}
+\caption{Experience, languages and tools in data roles. ``Needs a local language'' means that the advert is written in it or
+names it. It is 0\% in the United Kingdom by definition.}
+\label{fig:q2}
+\end{figure}
+
+In Germany, 64\% of the data roles need a local language, against 27\% in the other countries together. This looks like a German
+feature, but it is not: the United Kingdom, where the local language is English, has more than half of the other data roles.
+Compared with France, the Netherlands and Switzerland (57\%), the difference is only 7 points, with an interval from $-13$ to $+27$.
+The useful result is for the job seeker: outside the United Kingdom, about four data roles in ten are open
+to somebody who speaks only English. The tools are similar everywhere, and no difference in tools is clear.
+
+\textbf{How sure are we?} Sure about the contrast with the United Kingdom. Not sure about experience levels: 28\% of the adverts do not
+state one, and British employers state it less often. With 67 German data roles, a difference below about
+14 points can be chance. Data roles are found from the title only. \todo{after reading data\_roles.csv by hand: how
+many of the 40 sampled adverts are really data roles, and how many have the right experience level and languages}
+
+\subsection{Reposts, and what they change}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.9\textwidth]{q3_reposts.png}
+\caption{Left: reposts as a share of the adverts of each day. Right: data skills in all adverts, with and without reposts.}
+\label{fig:q3}
+\end{figure}
+
+We found 732 reposts among the 4,559 adverts with text (16\%). Of these, 428 also have the same title. The other 304 have a different
+title: sometimes the same job in another town, sometimes different jobs of one company that share a text.
+
+\begin{table}[h]\centering\small
+\caption{The main results with three definitions of a repost.}
+\label{tab:q3}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+ & All adverts & Without same-title & Without any \\
+ &             & reposts            & repost \\ \midrule
+Adverts & 4,559 & 4,131 & 3,827 \\
+Data roles & 281 & 251 & 243 \\
+Adverts naming a data skill & 35.2\% & 35.5\% & 36.5\% \\
+Python, all adverts & 15.6\% & 15.7\% & 16.2\% \\
+German data roles needing a local language & 61\% & 64\% & 64\% \\
+Other data roles needing a local language & 23\% & 27\% & 27\% \\ \bottomrule
+\end{tabular}
+\end{table}
+
+Removing reposts does not change our conclusions (Table~\ref{tab:q3}). In the list of skills, AWS moves from fourth to third place, ahead of LLMs, and no
+share among the 15 most frequent skills changes by more than 0.7 points.
+
+\textbf{How sure are we?} Very sure about the number of near-identical texts (Section~\ref{sec:checks}). Less sure that each pair is \emph{the same
+job}: this depends on the definition, which is why we report both. \todo{after reading reposts\_other\_title.csv
+by hand: in how many of the 40 sampled pairs is it the same job} A job reposted with a rewritten text is not found.
+
+\section{Independent checks}\label{sec:checks}
+
+\begin{itemize}
+\item \textbf{Number of adverts.} Counted in plain Python and in Spark: 4,561 both times.
+\item \textbf{Reposts.} We compared all 10,389,961 pairs one by one in plain Python, without MinHash. The result is
+      identical: the same 5,327 pairs and the same 732 reposts.
+\item \textbf{Skills.} We counted nine skills again in the raw pages with other code. Python, SQL, AWS, Databricks and machine
+      learning agree within 2\%, and Power BI within 7\%. Excel, Tableau and Snowflake are 10 to 19\% lower in Spark, because we accept these words only
+      with a capital letter in mid-sentence. We prefer to miss a few than to count a verb as a tool.
+\item \textbf{Shares.} 328 daily shares, computed with pandas and with Spark window functions, are identical.
+\item \textbf{Recommender.} We gave it 20 adverts as if they were CVs: each advert came back first. A top 10 recomputed in plain
+      Python over all 3,827 jobs is the same list.
+\item \textbf{Known answers.} On invented adverts with planted reposts, contact details and one planted trend, the pipeline finds
+      all of them.
+\end{itemize}
+
+\section{Thinking about scale}
+
+All runs use one laptop (16 threads, Spark 4.3.0 with 4 GB of memory). To see how the work grows, we made
+\emph{simulated} copies of our adverts, in which about 30\% of the different words are replaced, so that a copy is not a repost of the original.
+
+\begin{table}[h]\centering\small
+\caption{Seconds per step of \texttt{processing.py}. The larger sets are simulated and used only for timing.}
+\label{tab:scale}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Adverts & Text & Reposts & Skills & Trends & TF-IDF & Total \\ \midrule
+4,561 (real) & 5.3 & 10.4 & 4.1 & 2.3 & 6.3 & 28.4 \\
+22,805 ($\times 5$) & 10.4 & 21.3 & 5.4 & 2.7 & 13.8 & 53.6 \\
+45,610 ($\times 10$) & 20.5 & 33.4 & 6.8 & 2.8 & 22.2 & 85.7 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+Ten times more adverts take only three times longer (Table~\ref{tab:scale}), because a large part of the small run is fixed cost: starting tasks and
+planning queries. Four observations explain our choices.
+
+\begin{itemize}
+\item \textbf{MinHash avoids the quadratic step.} Comparing all adverts means 10.4 million pairs; with 10 times more adverts it would be 1.04 billion.
+      The bands propose only 8,049 candidates, of which 5,327 are real pairs.
+\item \textbf{We found and fixed a memory limit.} With 10 times the data, the repost step first stopped with \emph{out of memory}. We expected the join to be the
+      cause, but turning off broadcast joins did not help. The error came from the Parquet reader: it loads 4,096 rows at
+      once in each of 16 tasks, and our rows hold whole texts. With batches of 256 rows the job finishes in 4 GB, as fast as
+      with 12 GB and the default batches, and finds the same reposts.
+\item \textbf{Spark changes the join when the data grows.} The vocabulary (782 terms) is always broadcast, so adverts are not
+      shuffled to find skills. In the repost step, the plan broadcasts the texts (64 and 128 MB) on our data. On 10 times
+      the data, it switches one of these joins to a sort-merge join and shuffles 2 GB of text.
+\item \textbf{The number of partitions matters little here.} 200 partitions instead of 16 give the same time (29 s), because adaptive
+      execution merges small partitions.
+\end{itemize}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.62\textwidth]{spark_stage.png}
+\caption{Spark UI: the stage with the most work, cleaning the text (60 s of work in 4 s of time). The 16 tasks take equally long, so the
+data is well balanced.}
+\label{fig:ui}
+\end{figure}
+
+\textbf{With 100 times more data} (456,000 adverts), the growth between the last two rows of Table~\ref{tab:scale} suggests about 11 minutes on
+this laptop, if memory holds. Three things would change. First, the text table (69 MB now) would be about 10 GB, and the repost join would shuffle
+about 20 GB, so we would compare the short MinHash signatures first and read the full words only for the best candidates. Second, popular
+texts would make large groups in one band and slow a few tasks, so we would limit the size of a group. Third, we would partition the adverts by
+date, process only the new days, and use several machines. The recommender reads every open job for each CV; it would need a first
+selection, for example jobs that share at least one skill.
+
+\section{The product: a job recommender}
+
+\begin{figure}[h]\centering
+\begin{subfigure}{0.49\textwidth}\includegraphics[width=\linewidth]{app_jobs.png}\caption{The ten closest jobs}\end{subfigure}\hfill
+\begin{subfigure}{0.49\textwidth}\includegraphics[width=\linewidth]{app_skills.png}\caption{Skills to learn}\end{subfigure}
+\caption{The Streamlit interface, with an invented CV of a junior data scientist.}
+\label{fig:app}
+\end{figure}
+
+The CV goes through exactly the same steps as the adverts: same words and word pairs, same TF-IDF model, same vocabulary.
+Open jobs are ranked by cosine similarity, and filters hide jobs in a language the person does not speak or at another level.
+A second page compares the CV with the skills that data roles ask for most (Figure~\ref{fig:app}). The CV stays on the user's
+computer and is never saved.
+
+\begin{table}[h]\centering\small
+\caption{Examples for two invented CVs, without filters.}
+\label{tab:rec}
+\begin{tabularx}{\textwidth}{@{}llr>{\raggedright\arraybackslash}X@{}}
+\toprule
+CV & Recommended job & Similarity & Shared skills \\ \midrule
+Junior data & 1. Machine Learning Engineer & 0.18 & computer science, machine learning, python, pytorch, scikit-learn, statistics, time series \\
+scientist & 2. Quantitative Research Internship & 0.17 & computer science, machine learning, python, statistics \\ \midrule
+Monitoring and & 1. Power BI \& Analytics Consultant & 0.11 & power bi, sql \\
+evaluation officer & 3. Project Director, Robotics & 0.09 & none \\ \bottomrule
+\end{tabularx}
+\end{table}
+
+The first CV gets sensible data jobs. The second gets weak ones, because our data has almost no humanitarian jobs: a recommender can only
+choose among the jobs it has.
+
+\textbf{Would we really apply?} \todo{judge the top 10 of each member's own CV by hand, then write one sentence and add the table from docs/recommendations/summary.md: for each member, how many of the 10 jobs they would apply to, and
+the main reasons for saying no}
+
+\section{Limits and conclusion}
+
+\begin{itemize}
+\item \textbf{Time.} Eight days give a picture of the market, not a trend. Running the collector with \texttt{-{}-update} on later days would extend it.
+\item \textbf{Subject.} The jobs are European and mostly in private companies. Our results must not be read as results on humanitarian
+      jobs or on East Africa.
+\item \textbf{Rules.} Data role, experience and language come from simple rules on titles and words.
+\item \textbf{Words, not meaning.} The recommender does not know years of experience or the right to work in a country. A similarity
+      of 0.18 is not an 18\% chance of getting the job.
+\item \textbf{Personal data.} We remove contact details, but a few recruiters' first names written inside sentences can remain. The texts stay on our computers, and
+      the product links to the original advert instead of showing its text.
+\end{itemize}
+
+For an AIMS graduate who looks for a data role in these countries, our advice is: show Python and SQL first, add one cloud platform, and
+learn the local language if you aim at Germany, France or Switzerland. The same code can
+answer the original questions once access to ReliefWeb is given, because we also wrote and tested its cleaning step on invented data.
+
+\medskip
+{\small\textbf{Sources.} Job adverts: \href{https://www.arbeitnow.com}{Arbeitnow} job board API. Skills:
+\href{https://en.wikipedia.org}{Wikipedia}, 20 list pages, CC BY-SA 4.0. Course starter code: \texttt{bda.py} and the
+polite fetcher. Our use of AI assistants is described in \texttt{README.md}.}
+
+\end{document}
