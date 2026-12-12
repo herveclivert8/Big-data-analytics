@@ -1,31 +1,35 @@
-"""Stage 1 - Collect job adverts from the free Arbeitnow API (bronze layer).
+"""Stage 1 - Collect job adverts from the Arbeitnow API (bronze layer).
 
-Pages through https://www.arbeitnow.com/api/job-board-api?page=1, 2, 3... (about 300
-adverts per page, newest first, no key needed) and keeps every page as it came:
+Downloads job adverts page by page and saves each API response in its original
+form, without changing the data.
 
+Files are saved in:
     data/bronze/source=arbeitnow_jobs/ingest_date=YYYY-MM-DD/run<time>_page00001.json.gz
 
 Usage (from the repository folder)
 -----
-    python src/collect_arbeitnow.py --test      # 2 pages, into data/test_arbeitnow/
-    python src/collect_arbeitnow.py             # everything the API has (run once)
-    python src/collect_arbeitnow.py --update    # another day: only the new adverts
-    python src/collect_arbeitnow.py --check     # count the adverts in two ways
+    python src/collect_arbeitnow.py --test      # collect 2 pages for testing
+    python src/collect_arbeitnow.py             # collect the available history
+    python src/collect_arbeitnow.py --update    # collect adverts not already saved
+    python src/collect_arbeitnow.py --check     # compare advert counts using Python and Spark
 
-Needs BDA_USER_AGENT (in config/.env or with export): group name and contact e-mail.
+Requires BDA_USER_AGENT in config/.env or as an environment variable.
+It should contain the group name and a contact e-mail.
 
-Good to know
-------------
-* Power cut: progress is saved after every page. Run the same command again and it
-  continues with the next page.
-* The API is a live list: new adverts push the others down, so one advert can appear on
-  two pages. We keep the pages as they are; the silver step keeps one row per `slug`.
-  An advert removed during the collection can also make us miss one: we cannot see that.
-* The API only lists current adverts. --update, run on other days, adds new ones and
-  stops at the first page where we already know every advert.
-* Some adverts contain e-mails or phone numbers. Bronze stays on our computers (never in
-  git); they must be removed before silver.
-* Credit: Arbeitnow asks users of the API to link back to https://www.arbeitnow.com
+Collection notes
+----------------
+* Progress is saved after each page. If the program stops unexpectedly, running it
+  again continues from the next page.
+* The API is a live list, so new adverts can shift existing adverts between pages.
+  This may cause the same advert to appear more than once. Bronze keeps the original
+  pages; the silver step removes duplicates using `slug`.
+* An advert removed while collection is running may be missed because the API only
+  provides currently available adverts.
+* The API only lists current adverts. Running --update on a later day adds new adverts
+  and stops when it reaches a page containing no new adverts.
+* Some adverts contain e-mail addresses or phone numbers. Bronze files stay local and
+  must not be committed to git. Personal information must be removed before silver.
+* Arbeitnow requests that API users link back to https://www.arbeitnow.com.
 """
 import argparse
 import json
@@ -37,11 +41,11 @@ from pathlib import Path
 
 import requests
 
-ROOT = Path(__file__).resolve().parent.parent      # the repository folder
+ROOT = Path(__file__).resolve().parent.parent      # Path to the repository folder
 
 
 def load_env(path=ROOT / "config" / ".env"):
-    """Read the KEY = value lines of config/.env. Variables already set win."""
+    """Load environment variables from config/.env without replacing existing ones."""
     if path.exists():
         for line in path.read_text().splitlines():
             if "=" in line and not line.lstrip().startswith("#"):
@@ -49,14 +53,14 @@ def load_env(path=ROOT / "config" / ".env"):
                 os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
-load_env()                                         # before polite.py reads BDA_USER_AGENT
+load_env()                                         # Load settings before importing polite.py
 sys.path.insert(0, str(ROOT / "src"))
 from polite import USER_AGENT, fetch, load_raw, save_raw  # noqa: E402
 
 API_URL = "https://www.arbeitnow.com/api/job-board-api"
 SOURCE = "arbeitnow_jobs"
-PAUSE = 2.0                        # seconds between calls: the API asks us not to abuse it
-MAX_PAGES = 300                    # safety stop, in case the list never ends
+PAUSE = 2.0                        # Minimum delay between API requests
+MAX_PAGES = 300                    # Maximum number of pages to collect
 
 
 def check_user_agent():
@@ -66,8 +70,11 @@ def check_user_agent():
 
 
 def get_page(page, retries=4):
-    """One page of adverts, through polite.fetch (robots.txt, User-Agent, pause).
-    Tries again, waiting longer each time, if the network or the server fails."""
+    """Fetch one page of adverts using the shared request function.
+
+    Retry temporary network and server errors, waiting longer between attempts.
+    Do not retry client errors such as 403 or 404.
+    """
     for attempt in range(retries + 1):
         try:
             payload = fetch(f"{API_URL}?page={page}", pause=PAUSE).json()
@@ -77,7 +84,7 @@ def get_page(page, retries=4):
         except requests.RequestException as error:
             code = error.response.status_code if error.response is not None else None
             if code is not None and code != 429 and code < 500:
-                raise                              # e.g. 403, 404: trying again is useless
+                raise
             if attempt == retries:
                 raise
             wait = 5 * 2 ** attempt
@@ -85,31 +92,31 @@ def get_page(page, retries=4):
             time.sleep(wait)
 
 
-# ---------------------------------------------------------------- what we already have
+# Files and adverts already collected
 def bronze_files(bronze):
     return sorted((bronze / f"source={SOURCE}").glob("ingest_date=*/*.json.gz"))
 
 
 def known_slugs(bronze):
-    """The slug (unique name) of every advert already in bronze."""
+    """Return the unique slugs of all adverts saved in bronze."""
     return {job["slug"] for path in bronze_files(bronze)
             for job in load_raw(path)["payload"]["data"]}
 
 
 def save_progress(state, path):
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")       # write, then rename: no half files
+    tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(state, indent=2))
     tmp.replace(path)
 
 
-# ---------------------------------------------------------------- the collector
+# Download and save API pages
 def collect(bronze, progress_path, update=False, max_pages=MAX_PAGES):
     state = json.loads(progress_path.read_text()) if progress_path.exists() else None
     if state and state["done"] and not update:
         print("Already collected. Use --update to add the adverts published since then.")
         return state
-    if state is None or state["done"]:             # start a new run
+    if state is None or state["done"]:
         state = {"run": datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S"),
                  "update": state is not None, "next_page": 1, "done": False}
     else:
@@ -139,10 +146,9 @@ def collect(bronze, progress_path, update=False, max_pages=MAX_PAGES):
 
 
 def check_bronze(bronze):
-    """Count the adverts in two ways: with plain Python, and with Spark reading the
-    bronze folder as in the instructions."""
+    """Compare the number of unique adverts counted with Python and Spark."""
     n_python = len(known_slugs(bronze))
-    sys.path.insert(0, str(ROOT))                  # bda.py lives in the repository folder
+    sys.path.insert(0, str(ROOT))
     import bda
     from pyspark.sql import functions as F
 
