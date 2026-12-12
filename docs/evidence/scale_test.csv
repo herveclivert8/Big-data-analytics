@@ -1,0 +1,9 @@
+adverts,driver_memory,parquet_batch_rows,shuffle_partitions,text_s,reposts_s,skills_s,trends_s,tfidf_s,total_s,result
+4561,4g,256,16,5.3,10.4,4.1,2.3,6.3,28.4,ok
+22805 (simulated x5),4g,256,16,10.4,21.3,5.4,2.7,13.8,53.6,ok
+45610 (simulated x10),4g,256,16,20.5,33.4,6.8,2.8,22.2,85.7,ok
+45610 (simulated x10),4g,4096 (default),16,19.1,,,,,,out of memory in the repost step
+45610 (simulated x10),4g,4096 (default),200,18.5,,,,,,out of memory in the repost step
+45610 (simulated x10),12g,4096 (default),16,19.5,36.6,8.6,3.0,22.3,90.0,ok
+4561,4g,4096 (default),200,5.1,10.9,4.4,2.6,6.3,29.3,ok
+4561,4g,4096 (default),16,5.1,11.0,4.2,2.7,6.4,29.4,ok

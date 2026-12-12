@@ -451,6 +451,10 @@ def main():
     spark = bda.spark("a2-humanitarian-stage3", memory=args.memory,
                       shuffle_partitions=args.partitions)
     spark.conf.set("spark.sql.session.timeZone", "UTC")
+    # Every task reads Parquet in batches of 4,096 rows by default. Our rows hold whole texts, so
+    # 16 tasks filled 4 GB of memory on 10 times our data (docs/evidence/scale_test.csv). Smaller
+    # batches fix it without more memory.
+    spark.conf.set("spark.sql.parquet.columnarReaderBatchSize", "256")
     load_stop_words()
     print("Spark UI:", spark.sparkContext.uiWebUrl)
     real_run = args.data == "data" and not args.sample
