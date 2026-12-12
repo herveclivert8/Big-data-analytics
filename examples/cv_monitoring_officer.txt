@@ -1,0 +1,16 @@
+EXAMPLE CV (invented person, for testing)
+
+Monitoring and evaluation officer with four years of experience in health and education projects.
+Speaks English, French and Swahili.
+
+Experience
+- Monitoring and evaluation officer, non-profit organisation: designed indicators and surveys in
+  KoboToolbox, trained field teams, checked data quality, wrote donor reports
+- Project assistant: planned activities, followed the budget, organised workshops with partners
+
+Education
+- Master in Development Studies
+
+Skills
+- Excel, Power BI, KoboToolbox, ODK, DHIS2, basic SQL, GIS
+- Project management, report writing, training, stakeholder communication
